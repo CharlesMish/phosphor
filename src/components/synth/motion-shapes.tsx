@@ -16,7 +16,7 @@ const shapes = MOTION_PRESETS.map((preset) => {
   return { ...preset, path, preview };
 });
 
-function PlayWithNotes() {
+export function PlayWithNotes({ allowNotesOnly = false }: { allowNotesOnly?: boolean }) {
   const take = useSyncExternalStore(noteLooper.subscribe, noteLooper.getSnapshot);
   const armed = useSynthStore(s => hasPlayableMotionRoute(s.motionRoutes, Boolean(s.slotA && s.slotB)));
   const playing = useSynthStore(s => s.motionPlaying);
@@ -33,7 +33,7 @@ function PlayWithNotes() {
     playTakeWithMotion();
   };
   return (
-    <Button disabled={!running && !armed} onClick={toggle} className="ml-auto h-10 gap-2" variant="solid">
+    <Button disabled={!running && !armed && !allowNotesOnly} onClick={toggle} className="ml-auto h-10 gap-2" variant="solid">
       {running ? <Square size={14} aria-hidden /> : <Play size={14} aria-hidden />}
       {running ? (playing ? "Stop both" : "Stop notes") : "Play with notes"}
     </Button>

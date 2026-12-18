@@ -11,7 +11,10 @@ export function demoSession(sound: SoundDocument, role: Role, motion: boolean, b
   session.motion.bpm = bpm;
   session.output.volume = volume;
   session.noteLoop = structuredClone(demos.phrases[role]) as typeof session.noteLoop;
-  if (!motion) for (const route of Object.values(session.motion.routes)) route.enabled = false;
+  if (!motion) {
+    for (const route of Object.values(session.motion.routes)) route.enabled = false;
+    for (const lfo of session.lfos) lfo.enabled = false;
+  }
   return parseSessionDocument(session);
 }
 

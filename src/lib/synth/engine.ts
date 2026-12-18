@@ -1,3 +1,5 @@
+import { defaultLfos, type Lfos, type LfoIndex } from "./lfo";
+import { LfoRack } from "./lfo-audio";
 import { cutoffHz, DEFAULT_RESONANCE } from "./filter";
 import {
   HARMONIC_COUNT,
@@ -190,6 +192,10 @@ function analyserRange(
 
 export class SynthEngine {
   private ctx: AudioContext | null = null;
+  private lfos = defaultLfos();
+  private bpm = 120;
+  private lfoOrigin = 0;
+  private rack?: LfoRack;
   private filter: BiquadFilterNode | null = null;
   private drive: WaveShaperNode | null = null;
   private driveInputAnalyser: AnalyserNode | null = null;
@@ -331,6 +337,33 @@ export class SynthEngine {
       this.readyListeners.forEach((fn) => fn(true));
     }
     return true;
+  }
+
+  setLfos(pair: Lfos, bpm: number, origin?: number) {
+    this.lfos = pair;
+    this.bpm = bpm;
+    if (origin !== undefined) this.lfoOrigin = origin;
+    // Leave the original graph intact until a player actually enables an LFO.
+    // Attach already held/scheduled voices too, without retriggering them.
+    if (!this.rack && pair.some(lfo => lfo.enabled) && this.ctx && this.filter && this.soundTrim && this.master) {
+      this.soundTrim.disconnect(this.master);
+      this.rack = new LfoRack(this.ctx, this.filter, this.soundTrim, this.master);
+      this.rack.update(defaultLfos(), bpm);
+      origin ??= this.lfoOrigin;
+      for (const voice of this.allVoices()) {
+        for (const osc of voice.source.oscillators) this.rack.attach(osc);
+      }
+    }
+    this.rack?.update(pair, bpm, origin);
+  }
+
+  restartLfos(origin = this.ctx?.currentTime ?? 0) {
+    this.lfoOrigin = origin;
+    this.rack?.update(this.lfos, this.bpm, origin);
+  }
+
+  lfoPhase(index: LfoIndex) {
+    return this.rack?.phase(index, this.ctx?.currentTime ?? 0) ?? this.lfos[index].phase / 360;
   }
 
   setParams(partial: Partial<SynthParams>) {
@@ -843,6 +876,9 @@ export class SynthEngine {
     if (this.ctx && this.ctx.state !== "closed") void this.ctx.close();
     this.ctx = null;
     this.offlineSums.clear();
+    this.rack?.dispose();
+    this.rack = undefined;
+    this.lfoOrigin = 0;
     this.filter = null;
     this.drive = null;
     this.driveInputAnalyser = null;
@@ -1016,7 +1052,12 @@ export class SynthEngine {
     wetA.connect(sum);
     wetB.connect(sum);
     sum.connect(soundTrim);
-    soundTrim.connect(master);
+    if (!this.lfos.some(lfo => lfo.enabled)) {
+      soundTrim.connect(master);
+    } else {
+      this.rack = new LfoRack(ctx, filter, soundTrim, master);
+      this.rack.update(this.lfos, this.bpm, this.lfoOrigin);
+    }
     master.connect(preSafetyAnalyser);
     preSafetyAnalyser.connect(safety);
     safety.connect(analyser);
@@ -1238,6 +1279,7 @@ export class SynthEngine {
    * phases and a looped file would not join cleanly. Live playing is unchanged.
    */
   private setVoiceFrequency(osc: OscillatorNode, freq: number, now: number) {
+    this.rack?.attach(osc);
     if (this.offline) osc.frequency.value = freq;
     else osc.frequency.setValueAtTime(freq, now);
   }
@@ -1471,7 +1513,10 @@ export class SynthEngine {
 
   private disconnectVoiceSource(source: VoiceSource) {
     try {
-      for (const oscillator of source.oscillators) oscillator.disconnect();
+      for (const oscillator of source.oscillators) {
+        this.rack?.detach(oscillator);
+        oscillator.disconnect();
+      }
       if (source.kind === "cycle-morph") {
         source.gainA.disconnect();
         source.gainB.disconnect();

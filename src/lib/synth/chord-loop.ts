@@ -154,7 +154,7 @@ function gcd(a: number, b: number): number {
   return b ? gcd(b, a % b) : a;
 }
 
-export type MotionLoopTiming = { mode: "one-shot" | "loop" | "ping-pong"; beats: number; active: boolean };
+export type MotionLoopTiming = { mode: "one-shot" | "loop" | "ping-pong"; beats: number; active: boolean; lfoBeats?: number; freeLfo?: boolean };
 
 export type ExportPlan = {
   times: number;
@@ -175,12 +175,15 @@ export function planChordExport(chords: readonly LoopChord[], bpm: number, times
   let count = Math.max(1, Math.round(times));
   let note = "";
   if (!beats) return { times: count, loopSeconds: 0, bodySeconds: 0, note: "Add a chord first.", ok: false };
-  const periodic = motion.active && motion.mode !== "one-shot";
+  // Synchronized periods are powers of two, so the longest contains all shorter periods.
+  const period = Math.max(motion.active && motion.mode !== "one-shot" ? motion.beats : 0, motion.lfoBeats ?? 0);
+  const periodic = period > 0;
+  const source = motion.lfoBeats ? "Modulation" : "Motion";
   if (ending === "loop" && periodic) {
-    const every = motion.beats / gcd(beats, motion.beats);
+    const every = period / gcd(beats, period);
     if (count % every) {
       count = Math.ceil(count / every) * every;
-      note = `Motion repeats every ${motion.beats} beats, so it takes ${count} times through to loop cleanly.`;
+      note = `${source} repeats every ${period} beats, so it takes ${count} times through to loop cleanly.`;
     }
   }
   const extra = ending === "take" ? tailSeconds : 0;
@@ -189,18 +192,21 @@ export function planChordExport(chords: readonly LoopChord[], bpm: number, times
       note: `One pass is ${Math.round(cycle)} s, over the ${MAX_EXPORT_SECONDS / 60}-minute export limit. Shorten chords or raise the tempo.` };
   }
   if (count * cycle + extra > MAX_EXPORT_SECONDS) {
-    const step = ending === "loop" && periodic ? motion.beats / gcd(beats, motion.beats) : 1;
+    const step = ending === "loop" && periodic ? period / gcd(beats, period) : 1;
     const fits = Math.floor((MAX_EXPORT_SECONDS - extra) / (cycle * step)) * step;
     if (fits >= 1) {
       count = fits;
-      note = `${count} times through: the most that fits in the ${MAX_EXPORT_SECONDS / 60}-minute limit${step > 1 ? " and still loops Motion cleanly" : ""}.`;
+      note = `${count} passes fit the ${MAX_EXPORT_SECONDS / 60}-minute limit${step > 1 ? " with complete " + source + " cycles" : ""}.`;
     } else {
       count = Math.max(1, Math.floor((MAX_EXPORT_SECONDS - extra) / cycle));
-      note = `A clean Motion loop needs ${step} times through, over the limit; this file is ${count}× and Motion won't line up at the seam.`;
+      note = `A clean ${source} loop needs ${step} times through, over the limit. This file is ${count}× and ${source} won't line up at the seam.`;
     }
   }
   if (ending === "loop" && motion.active && motion.mode === "one-shot") {
-    note = note || "One-shot Motion restarts at the top of the file, so it jumps at the loop seam.";
+    note = (note + " One-shot Motion restarts at the top of the file, so it jumps at the loop seam.").trim();
+  }
+  if (ending === "loop" && motion.freeLfo) {
+    note = (note + " Free-running LFOs may change phase at the seam. Choose Sync for whole cycles.").trim();
   }
   return { times: count, loopSeconds: cycle, bodySeconds: count * cycle, note, ok: true };
 }

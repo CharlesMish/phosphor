@@ -596,7 +596,7 @@ export function HeaderBar() {
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="phosphor-wordmark text-xl text-fg">Phosphor</h1>
         <p className="font-mono text-xs uppercase tracking-wider text-muted">
-          Draw the {domain === "motion" ? "motion" : domain === "drive" ? "drive" : domain === "chorus" ? "chorus" : domain === "space" ? "space" : "cycle"}
+          Draw the {domain === "lfo" ? "LFOs" : domain}
         </p>
       </div>
       <div className="flex max-w-full flex-wrap items-center gap-3">

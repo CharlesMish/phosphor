@@ -1,3 +1,4 @@
+import { checkLfos } from "./lfo-checks.mjs";
 import { checkFilter } from "./filter-checks.mjs";
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -56,10 +57,10 @@ try {
  await page.getByRole('button',{name:'Duplicate',exact:true}).click();await page.getByRole('status').filter({hasText:'loaded. Take'}).waitFor();
  check('duplicate receives a new record',await page.locator('[aria-label="Preset list"] li').count()===11);
  // Export / import uses the real file picker. An invalid import must leave state intact.
- const before=await page.evaluate(()=>localStorage.getItem('phosphor.sounds.v3'));
+ const before=await page.evaluate(()=>localStorage.getItem('phosphor.sounds.v4'));
  await page.getByLabel('Import preset file').setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{"format":"phosphor-preset-pack","version":999}')});
  await page.getByRole('status').filter({hasText:'unsupported fields'}).waitFor();
- check('invalid file unchanged',await page.evaluate(()=>localStorage.getItem('phosphor.sounds.v3'))===before);
+ check('invalid file unchanged',await page.evaluate(()=>localStorage.getItem('phosphor.sounds.v4'))===before);
  // Render/play and export from shelf; completed take remains in place.
  await page.getByRole('button',{name:'Static demo',exact:true}).click();await page.getByRole('status').filter({hasText:'Playing static'}).waitFor({timeout:60000});
  await page.getByRole('button',{name:'Stop demo',exact:true}).click();
@@ -80,7 +81,7 @@ try {
  await page.getByRole('button',{name:'Load Quarter dB trim'}).click();await page.getByRole('status').filter({hasText:'loaded. Take'}).waitFor();
  await page.getByLabel('Sound name',{exact:true}).fill('Quarter copy');await page.getByRole('button',{name:'Save as new',exact:true}).click();
  await page.getByRole('status').filter({hasText:'Saved as a new sound'}).waitFor({timeout:5000});
- const quarter=await page.evaluate(()=>JSON.parse(localStorage.getItem('phosphor.sounds.v3')).entries.map(r=>r.entry??r).find(e=>e.metadata.name==='Quarter copy'));
+ const quarter=await page.evaluate(()=>JSON.parse(localStorage.getItem('phosphor.sounds.v4')).entries.map(r=>r.entry??r).find(e=>e.metadata.name==='Quarter copy'));
  check('fractional authored trim saves as a new copy and keeps -7.25 dB',quarter?.sound.voice.trimDb===-7.25,quarter?.sound.voice);
  await page.getByRole('button',{name:'Close',exact:true}).click();
  // A chord-loop audition still rendering when a note-loop recording starts must never play over the take.
@@ -131,6 +132,7 @@ try {
  await page.screenshot({path:`${out}/library-phone.png`});
  check('390px shelf stays in viewport',await page.locator('#sound-shelf').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&el.scrollWidth<=el.clientWidth;}));
  await checkFilter(page, check);
+ await checkLfos(page, check);
  preview=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','8094'],{stdio:'ignore'});
  for(let n=0;n<80;n++){try{if((await fetch('http://127.0.0.1:8094/phosphor/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
  const production=await context.newPage();production.on('pageerror',e=>errors.push(e.message));

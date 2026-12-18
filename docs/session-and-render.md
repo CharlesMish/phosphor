@@ -1,6 +1,6 @@
 # Session files and phrase rendering
 
-Phosphor keeps one session document, `phosphor-session` version 3. Saving, the
+Phosphor keeps one session document, `phosphor-session` version 4. Saving, the
 browser's local copy, and phrase rendering all read that document. It is a
 snapshot of the instrument store plus the completed note loop. It is not a
 second synthesizer and it is not a recording of live playback.
@@ -16,9 +16,11 @@ second synthesizer and it is not a recording of live playback.
 - Attack, release, low-pass cutoff and resonance, sound trim, volume and octave.
 - Motion's path, mode, tempo, length, and each destination's enable flag and
   range. Reversed ranges are stored as written.
+- Two LFO drawings and their switches, rates, sync modes, initial phases,
+  directions, depths and signed amounts for all four destinations.
 - The note loop's bar length and the completed note events, in beats.
 
-The open editor (Cycle, Motion, Drive, Chorus, or Space) is stored so the same
+The open editor (Cycle, Motion, LFO, Drive, Chorus, or Space) is stored so the same
 panel is showing after a reload.
 
 ## What a session does not store
@@ -36,7 +38,8 @@ panel is showing after a reload.
   Reloading during a recording restores the last completed session, not the
   notes captured so far.
 
-Local storage uses `phosphor.session.v3`. Imports from v1 and v2 restore the
+Local storage uses `phosphor.session.v4`. Versions 1–3 open with both LFOs off.
+Imports from v1 and v2 restore the
 original +0.7 dB resonance with both filter routes off. The older browser
 keys remain intact. A file that fails validation
 is not applied: the sounding session, including a take that is already loaded,
@@ -80,6 +83,22 @@ is above zero or Space Motion can leave zero, plus 30 ms of voice-source stop
 padding and 24 ms for the longest chorus delay. The file is that long, rounded
 up to the next sample. Silence at the end is not trimmed and the buffer is not
 normalized.
+
+### LFO timing
+
+Each LFO is a looping control signal in the audio graph. The renderer samples
+a 256-point circular drawing onto a 4096-frame buffer, then plays that buffer
+at the rate set by Hz or shared tempo. Phase is relative to the first downbeat,
+including when the renderer primes chord tails before the loop starts. Note
+attacks share the current phases. Editing a drawing or rate crossfades the
+old and new signals over 12 ms. A 180 Hz low-pass rounds abrupt steps.
+
+Pitch and cutoff sum in cents at the oscillators and filter. Pan sums at the
+stereo panner. The two tremolo gains multiply after the effects, with unity
+as the ceiling of each. The plot reads the audio clock for display. Stopping
+a take leaves the LFOs ready for free playing. Synchronized chord exports
+include whole periods where the duration limit permits. Free Hz settings
+can differ in phase at a loop seam.
 
 ### Control sampling
 

@@ -21,7 +21,7 @@ export type LoopPort = {
   unlock(): boolean;
   now(): number;
   running(): boolean;
-  beginRun(run: number): void;
+  beginRun(run: number, origin: number): void;
   schedule(run: number, id: string, midi: number, start: number, end: number): void;
   cancel(): void;
   refresh(): void;
@@ -157,7 +157,7 @@ export class NoteLooper {
   dispose() { this.stop(); this.unsubscribe(); }
   private startTimer() {
     const run = ++this.run;
-    this.port.beginRun(run);
+    this.port.beginRun(run, this.origin);
     this.timer = this.port.interval(() => this.tick(run), LOOP_TICK_MS);
     this.tick(run);
   }

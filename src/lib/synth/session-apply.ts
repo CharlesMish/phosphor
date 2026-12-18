@@ -64,6 +64,7 @@ export function patchFrom(document: SessionDocument): SavedSessionPatch {
     spaceMix: document.space.mix,
     spaceSeconds: document.space.seconds,
     spaceHasDrawn: document.space.hasDrawn,
+    lfos: document.lfos,
     motionPath: document.motion.path,
     motionBpm: document.motion.bpm,
     motionBeats: document.motion.beats,
@@ -114,6 +115,7 @@ export function captureSession(): SessionDocument {
       seconds: state.spaceSeconds,
       hasDrawn: state.spaceHasDrawn,
     },
+    lfos: state.lfos,
     motion: {
       path: state.motionPath,
       mode: state.motionMode,
@@ -167,7 +169,7 @@ export function restoreLocalSession(storage: SessionStorageLike | null = browser
   catch { localRestoreReport = "unavailable"; return localRestoreReport; }
   if (!raw) {
     try {
-      const oldSession = storage.getItem("phosphor.session.v2") ?? storage.getItem("phosphor.session.v1");
+      const oldSession = storage.getItem("phosphor.session.v3") ?? storage.getItem("phosphor.session.v2") ?? storage.getItem("phosphor.session.v1");
       const oldSound = storage.getItem("phosphor.sound.current.v1");
       if (oldSession) {
         applySession(parseJsonFile(oldSession));

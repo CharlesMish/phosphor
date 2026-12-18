@@ -1,3 +1,4 @@
+import { defaultLfos } from "./lfo";
 import { DEFAULT_RESONANCE } from "./filter";
 import { cycleMorphSamples } from "./engine";
 import { parseSound as parseLegacySound } from "./legacy-sound";
@@ -5,7 +6,7 @@ import { parseSessionDocument, SESSION_VERSION, upgradeV2Motion, type SessionDoc
 
 /** Same sound family as PR #15. v2 separates workspace and catalogue fields. */
 export const SOUND_FORMAT = "phosphor-sound";
-export const SOUND_VERSION = 3;
+export const SOUND_VERSION = 4;
 export const SOUND_ENGINE = "phosphor-periodic-1";
 export const SOUND_NORMALIZATION = "dc-remove-peak-0.9-endpoints-linear-blend";
 export const MAX_PACK_BYTES = 4_000_000;
@@ -19,6 +20,7 @@ export type SoundDocument = {
   drive: Omit<SessionDocument["drive"], "hasDrawn">;
   chorus: SessionDocument["chorus"];
   space: Omit<SessionDocument["space"], "hasDrawn">;
+  lfos: SessionDocument["lfos"];
   motion: Omit<SessionDocument["motion"], "bpm">;
 };
 
@@ -43,6 +45,7 @@ export function soundToSession(sound: SoundDocument, workspace: SessionDocument)
     drive: { ...sound.drive, hasDrawn: true },
     chorus: sound.chorus,
     space: { ...sound.space, hasDrawn: true },
+    lfos: sound.lfos,
     motion: { ...sound.motion, bpm: workspace.motion.bpm },
   });
 }
@@ -65,7 +68,7 @@ export function soundFromSession(session: SessionDocument): SoundDocument {
   if (!cycle.slotA || !cycle.slotB) motion.routes = { ...motion.routes, cycle: { ...motion.routes.cycle, enabled: false } };
   return {
     format: SOUND_FORMAT, version: SOUND_VERSION, engine: SOUND_ENGINE,
-    normalization: SOUND_NORMALIZATION, cycle, drive, space, motion, chorus: s.chorus,
+    normalization: SOUND_NORMALIZATION, cycle, drive, space, motion, chorus: s.chorus, lfos: s.lfos,
     voice: { ...s.envelope, ...s.filter, trimDb: s.output.trimDb },
   };
 }
@@ -99,12 +102,17 @@ export function parseSound(input: unknown): SoundDocument {
       drive: legacy.drive, chorus: legacy.chorus, space: legacy.space, motion,
     });
   }
-  const r = exactObject(input, ["format", "version", "engine", "normalization", "cycle", "voice", "drive", "chorus", "space", "motion"], "Sound");
+  const keys = ["format", "version", "engine", "normalization", "cycle", "voice", "drive", "chorus", "space", "motion"];
+  if ((input as { version?: unknown })?.version === SOUND_VERSION) keys.push("lfos");
+  const r = exactObject(input, keys, "Sound");
+  if (r.format === SOUND_FORMAT && r.version === 3) {
+    return parseSound({ ...r, version: SOUND_VERSION, lfos: defaultLfos() });
+  }
   if (r.format === SOUND_FORMAT && r.version === 2) {
     const voice = exactObject(r.voice, ["attack", "release", "cutoff", "trimDb"], "Voice");
     const motion = exactObject(r.motion, ["path", "mode", "beats", "routes"], "Motion");
     return parseSound({
-      ...r, version: SOUND_VERSION, voice: { ...voice, resonance: DEFAULT_RESONANCE },
+      ...r, version: 3, voice: { ...voice, resonance: DEFAULT_RESONANCE },
       motion: upgradeV2Motion(motion),
     });
   }

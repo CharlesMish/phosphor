@@ -11,6 +11,7 @@
 | Chorus | Drawn 256-point delay LFO, 0.25–4 s period, mix; stereo delay excursion 8–24 ms | Global effect, no unison/per-voice detune. Mono fold-down may change color |
 | Space | 512-point energy contour, seed, Metal flag, 1–3 s length and mix | Seed is required. IR synthesis depends on device sample rate. Render tests use 48 kHz |
 | Motion | Shared 512-point path; one-shot, loop or ping-pong; 1/2/4/8/16/32-beat length; 40–240 BPM | Routes to cutoff, resonance, A/B morph, Drive amount, Chorus mix and Space mix. All destinations share the path. |
+| LFO | Two independent 256-point bipolar curves, tempo sync or 0.02–16 Hz, phase, reverse and signed routing | Shared pitch and cutoff offsets, tremolo and stereo pan. Free rates can cross loop seams at different phases. |
 | Polyphony | Up to 12 held voices; releasing tails and voice gain rebalance; final safety stage | Chord level is not the sum of fixed single-note levels. Measure chords; do not normalize every note |
 | Levels | Monitor gain is squared 0–1; authored trim -48–0 dB after effects/before safety; listening trim -24–0 dB after safety | Monitor and listening trim are not sound metadata or DSP voicing. Listening trim is session-only and not in exports |
 

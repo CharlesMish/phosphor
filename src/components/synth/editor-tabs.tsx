@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 const EDITORS: Array<{ domain: EditorDomain; label: string }> = [
   { domain: "cycle", label: "Cycle" },
   { domain: "motion", label: "Motion" },
+  { domain: "lfo", label: "LFO" },
   { domain: "drive", label: "Drive" },
   { domain: "chorus", label: "Chorus" },
   { domain: "space", label: "Space" },

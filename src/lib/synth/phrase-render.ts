@@ -180,6 +180,7 @@ export function controlTimes(duration: number, sampleRate: number, noteStarts: n
 
 /** Install saved amounts before the graph exists so render frame 0 does not slew from class defaults. */
 function prime(engine: SynthEngine, session: SessionDocument, motionStart = 0): AppliedDestinations {
+  engine.setLfos(session.lfos, session.motion.bpm, motionStart);
   const start = motionDestinationsAt(session, motionElapsed(session, 0, motionStart));
   engine.setParams({
     attack: session.envelope.attack,

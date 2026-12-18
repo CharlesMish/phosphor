@@ -1,3 +1,4 @@
+import { lfoActive } from "./lfo";
 import { beatDurationSeconds } from "./motion";
 import { hasPlayableMotionRoute } from "./motion-routing";
 import {
@@ -64,10 +65,14 @@ export function loopLeadSeconds(session: SessionDocument, chords: readonly LoopC
 
 export function motionTimingOf(session: SessionDocument) {
   const cycleAvailable = Boolean(session.cycle.slotA && session.cycle.slotB);
+  const lfos = session.lfos.filter(lfoActive);
+  const synced = lfos.filter(l => l.sync);
   return {
     mode: session.motion.mode,
     beats: session.motion.beats,
     active: hasPlayableMotionRoute(session.motion.routes, cycleAvailable),
+    ...(synced.length ? { lfoBeats: Math.max(...synced.map(l => l.beats)) } : {}),
+    ...(lfos.some(l => !l.sync) ? { freeLfo: true } : {}),
   };
 }
 

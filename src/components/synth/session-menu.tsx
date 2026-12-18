@@ -1,3 +1,4 @@
+import { lastFerry } from "@/lib/synth/last-ferry";
 import { blueHour } from "@/lib/synth/blue-hour";
 import { factoryEntries } from "@/presets/factory";
 import { useRef, useState } from "react";
@@ -63,15 +64,15 @@ export function SessionMenu() {
     }
   };
 
-  const study = () => {
-    if (!strings || !window.confirm("Open Blue Hour? This replaces your current sound and note loop. Save a file first to keep them.")) return;
-    const document = blueHour(strings);
+  const study = (title: "Blue Hour" | "The Last Ferry") => {
+    if (!strings || !window.confirm(`Open ${title}? This replaces your current sound and note loop. Save a file first to keep them.`)) return;
+    const document = title === "Blue Hour" ? blueHour(strings) : lastFerry(strings);
     document.output.volume = captureSession().output.volume;
     applySession(document);
     invalidatePhraseRenders();
     stopPhraseAudition();
     writeLocalSession();
-    setMessage("Blue Hour · String Machine. Choose Play with notes.");
+    setMessage(`${title} · String Machine. Choose Play with notes.`);
     setOpen(false);
   };
 
@@ -102,7 +103,8 @@ export function SessionMenu() {
         >
           <Button variant="outline" aria-label="Save session file" onClick={download}>Save file</Button>
           <Button variant="outline" aria-label="Open session file" onClick={() => fileRef.current?.click()}>Open file</Button>
-          {strings && <Button variant="outline" onClick={study}>Blue Hour · String Machine</Button>}
+          {strings && <Button variant="outline" onClick={() => study("Blue Hour")}>Blue Hour · String Machine</Button>}
+          {strings && <Button variant="outline" onClick={() => study("The Last Ferry")}>The Last Ferry · Twin LFOs</Button>}
           <Button variant="subtle" aria-label="New session" onClick={fresh}>New</Button>
         </div>
       ) : null}

@@ -42,7 +42,7 @@ export function ChordLoopControls() {
   const snap = useSyncExternalStore(chordLoop.subscribe, chordLoop.getSnapshot);
   const bpm = useSynthStore((s) => s.motionBpm);
   // Everything the export plan depends on, so playback progress does not recapture the session.
-  const planKey = useSynthStore((s) => JSON.stringify([s.motionBpm, s.motionMode, s.motionBeats, s.motionRoutes, Boolean(s.slotA && s.slotB), s.attack, s.release, s.spaceMix, s.spaceSeconds]));
+  const planKey = useSynthStore((s) => JSON.stringify([s.motionBpm, s.motionMode, s.motionBeats, s.motionRoutes, s.lfos.map(({ path, ...settings }) => settings), Boolean(s.slotA && s.slotB), s.attack, s.release, s.spaceMix, s.spaceSeconds]));
   const { doc } = snap;
   const [editing, setEditing] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);

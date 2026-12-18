@@ -9,6 +9,7 @@ Phosphor is a browser instrument built around directly manipulating DSP structur
 - **CYCLE** — draw one oscillator period; the drawing becomes a Web Audio `PeriodicWave`.
 - **A/B Morph** — capture two cycles and continuously interpolate between them while notes are held.
 - **MOTION** — draw a shared path for the filter, A/B morph and effects.
+- **LFO** — draw two independent repeating curves for cutoff, pitch, tremolo and pan.
 - **Low-pass** — move the dot horizontally for cutoff and vertically for resonance.
 - **DRIVE** — draw the transfer function applied after the low-pass filter.
 - **CHORUS** — draw the stereo delay-time cycle between DRIVE and SPACE.
@@ -125,11 +126,11 @@ Modelled on Quire's backing loop and Lost Registers' progression:
   rendering inside the previous pass, queues the next downbeat at the end, and
   fades the first 40 ms in from the true continuation). *Take* starts from
   silence and keeps the final tail. Once, 2×, 4× or 8× through, rounded up to
-  whole Motion cycles for a loop (as in Quire), capped at 5 minutes. Files are
+  whole Motion and synced LFO cycles for a loop (as in Quire), capped at 5 minutes. Files are
   48 kHz float stereo named like the other instruments' exports, e.g.
   `phosphor-loop-Fsmaj7_Fm7_GonB-123bpm-x2.wav`.
 
-Limits: chorus LFOs and Motion's 30 Hz sampling keep their own clocks, so a
+Free Hz rates can cross the export seam at different phases. Chorus LFOs and Motion's 30 Hz sampling keep their own clocks, so a
 loop with Chorus or Motion matches a continuous render less exactly at the seam
 (the fade keeps the join smooth). One-shot Motion restarts at the top of a loop
 file. Chords are stored in this browser (`phosphor.chordLoop.v1`), not in
@@ -166,6 +167,34 @@ node scripts/export-standalone.mjs
 
 Open `dist/phosphor.html` directly in a browser. The export command fetches the
 existing Google Fonts assets once; the exported instrument needs no network.
+
+## The Last Ferry · Twin LFOs
+
+Save your current session, then choose **Session → The Last Ferry · Twin LFOs**.
+In **LFO**, press **Play with notes**. This 16-bar companion to Blue Hour uses
+the same String Machine voice and tempo. The violet curve opens the filter
+and moves the stereo image over two bars. The mint curve adds a double pulse
+every two beats. Switch either one off mid-phrase and back on to compare.
+
+- Draw across either plot or start from Sine, Triangle, Saw, Square or Random.
+  Random draws eight new steps each time. The steps are saved with the sound.
+- Use **Sync** for sixteenth notes through eight bars, or **Hz** for 0.02–16 Hz.
+  Phase sets the starting point. Reverse travels backwards through the drawing.
+  Adjust Depth to scale that channel or set each destination independently.
+- Cutoff adds semitones to the filter position set by hand or by Motion.
+  The mint ring shows the combined target before smoothing. Pitch adds cents
+  to every voice. Tremolo attenuates the signal and Pan moves the stereo image.
+  A negative amount flips the response. **Clear** zeroes one channel's routes.
+- Use the left and right arrows on a focused plot to select a point, with
+  Shift to jump 16 points. Up and down change its height. Undo and Redo in
+  LFO affect drawings only. The original cycle and Motion histories are separate.
+- Enabled LFOs run while you play. Note and chord transports align them on
+  the first downbeat. **Play with notes** also starts any armed Motion.
+  **Stop both** stops Motion and the notes. The LFOs stay available for the keys.
+
+Use `VITE_PHOSPHOR_STUDY=last-ferry npm run build` for the standalone study.
+An existing workspace still takes precedence. In an empty workspace, a normal
+build starts with the original instrument and both LFOs off.
 
 ## Blue Hour · String Machine
 
@@ -285,13 +314,13 @@ through the shared engine. Polyphony retains the 12-held-voice limit.
 ## Session save and restore
 
 The **Session** menu saves the current instrument and the completed note loop
-as a `phosphor-session` version 3 JSON file. Version 1 and 2 sessions still open. This
+as a `phosphor-session` version 4 JSON file. Versions 1–3 still open with both LFOs off. This
 browser also writes that same document locally, about 0.4 s after edits settle
 and when the page hides, then restores it before the first paint. Restore
 stops Motion and the note loop and does not start playback.
 
 A session stores the cycle, A/B and the morph, drawn Drive, Chorus, and Space
-shapes, envelope, filter, volume, octave, and Motion's path, mode, tempo,
+shapes, both LFOs, envelope, filter, volume, octave, and Motion's path, mode, tempo,
 length, destinations, and ranges, plus the note-loop bar length and completed
 note events. It does not store undo history, playheads, held keys, the visual
 treatment, or a recording that is still in progress. A file that is malformed

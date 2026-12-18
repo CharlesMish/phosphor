@@ -1,3 +1,4 @@
+import { defaultLfos, type Lfos, type Lfo, type LfoIndex } from "./lfo";
 import { clampResonance, DEFAULT_RESONANCE } from "./filter";
 import { create } from "zustand";
 import {
@@ -74,7 +75,8 @@ import {
 
 export type { WavePreset, SpacePreset, DrivePreset, ChorusPreset };
 
-export type EditorDomain = "cycle" | "motion" | "drive" | "chorus" | "space";
+type LfoEdit = { index: LfoIndex; path: number[] };
+export type EditorDomain = "cycle" | "motion" | "lfo" | "drive" | "chorus" | "space";
 
 const HISTORY_LIMIT = 32;
 export const INITIAL_SPACE_MIX = 0.38;
@@ -114,6 +116,7 @@ type SynthState = {
   slotB: number[] | null;
   morph: number;
   morphLive: boolean;
+  lfos: Lfos;
   motionPath: number[];
   motionPlaying: boolean;
   motionProgress: number;
@@ -123,6 +126,10 @@ type SynthState = {
   motionBeats: MotionBeats;
   motionMode: MotionMode;
   motionRoutes: MotionRoutes;
+  lfoPast: LfoEdit[];
+  lfoFuture: LfoEdit[];
+  setLfo: (index: LfoIndex, update: Partial<Lfo>) => void;
+  finishLfoGesture: (index: LfoIndex, before: number[]) => void;
   motionPast: number[][];
   motionFuture: number[][];
   past: number[][];
@@ -185,6 +192,7 @@ export type SavedSessionPatch = {
   spaceMix: number;
   spaceSeconds: number;
   spaceHasDrawn: boolean;
+  lfos: Lfos;
   motionPath: number[];
   motionBpm: number;
   motionBeats: MotionBeats;
@@ -413,6 +421,9 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
   slotB: null,
   morph: 0,
   morphLive: false,
+  lfos: defaultLfos(),
+  lfoPast: [],
+  lfoFuture: [],
   motionPath: initialMotionPath,
   motionRoutes: DEFAULT_MOTION_ROUTES,
   motionPlaying: false,
@@ -716,10 +727,25 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
     });
   },
 
+  setLfo: (index, update) => {
+    const lfos: Lfos = [...get().lfos];
+    lfos[index] = { ...lfos[index], ...update };
+    synth.setLfos(lfos, get().motionBpm);
+    set({ lfos });
+  },
+
+  finishLfoGesture: (index, before) => {
+    const { lfos, lfoPast } = get();
+    if (before.some((v, i) => v !== lfos[index].path[i])) {
+      set({ lfoPast: [...lfoPast.slice(1 - HISTORY_LIMIT), { index, path: before }], lfoFuture: [] });
+    }
+  },
+
   playMotion: (startAt) => {
     const { slotA, slotB, motionPath, motionRunId, motionRoutes } = get();
     if (!hasPlayableMotionRoute(motionRoutes, Boolean(slotA && slotB))) return;
     synth.unlock();
+    if (startAt === undefined) synth.restartLfos();
     const nextRunId = motionRunId + 1;
     applyMotionValue(sampleMotionPath(motionPath, 0), true, {
       motionPlaying: true,
@@ -735,6 +761,7 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
     const next = clampMotionBpm(bpm);
     if (next === get().motionBpm) return;
     get().stopMotion();
+    synth.setLfos(get().lfos, next);
     set({ motionBpm: next });
   },
   setMotionBeats: (beats) => {
@@ -878,6 +905,16 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
   },
 
   undo: () => {
+    if (get().domain === "lfo") {
+      const { lfos, lfoPast, lfoFuture } = get();
+      const edit = lfoPast.at(-1);
+      if (edit) {
+        const { index, path } = edit;
+        get().setLfo(index, { path });
+        set({ lfoPast: lfoPast.slice(0, -1), lfoFuture: [...lfoFuture, { index, path: lfos[index].path }] });
+      }
+      return;
+    }
     if (get().domain === "motion") {
       const { motionPast, motionPath, motionFuture } = get();
       const prev = motionPast[motionPast.length - 1];
@@ -978,6 +1015,16 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
     synth.setWaveform(prev, true);
   },
   redo: () => {
+    if (get().domain === "lfo") {
+      const { lfos, lfoFuture, lfoPast } = get();
+      const edit = lfoFuture.at(-1);
+      if (edit) {
+        const { index, path } = edit;
+        get().setLfo(index, { path });
+        set({ lfoFuture: lfoFuture.slice(0, -1), lfoPast: [...lfoPast, { index, path: lfos[index].path }] });
+      }
+      return;
+    }
     if (get().domain === "motion") {
       const { motionFuture, motionPath, motionPast } = get();
       const next = motionFuture[motionFuture.length - 1];
@@ -1130,6 +1177,9 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
       spaceSeconds: patch.spaceSeconds,
       spaceHasDrawn: patch.spaceHasDrawn,
       spaceView: buildSpaceView(patch.spaceContour, patch.spaceSeed),
+      lfos: patch.lfos,
+      lfoPast: [],
+      lfoFuture: [],
       motionPath: cloneMotionPath(patch.motionPath),
       motionBpm: patch.motionBpm,
       motionBeats: patch.motionBeats,
@@ -1158,6 +1208,7 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
       spacePast: [],
       spaceFuture: [],
     });
+    synth.setLfos(patch.lfos, patch.motionBpm, synth.getContext()?.currentTime ?? 0);
     synth.setParams({
       attack: patch.attack,
       release: patch.release,

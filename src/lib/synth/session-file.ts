@@ -1,3 +1,4 @@
+import { defaultLfos, LFO_BEATS, LFO_SIZE, type Lfo, type Lfos } from "./lfo";
 import { CHORUS_SIZE, type ChorusPreset } from "./chorus";
 import { DRIVE_SAFE_MAX_AMOUNT, DRIVE_SIZE, type DrivePreset } from "./drive";
 import { cycleMorphSamples } from "./engine";
@@ -22,11 +23,11 @@ import {
 import { WAVE_SIZE, type WavePreset } from "./waveform";
 
 export const SESSION_FORMAT = "phosphor-session";
-export const SESSION_VERSION = 3;
-export const SESSION_STORAGE_KEY = "phosphor.session.v3";
+export const SESSION_VERSION = 4;
+export const SESSION_STORAGE_KEY = "phosphor.session.v4";
 export const SESSION_EVENT_LIMIT = 4096;
 
-const DOMAINS = ["cycle", "motion", "drive", "chorus", "space"] as const;
+const DOMAINS = ["cycle", "motion", "lfo", "drive", "chorus", "space"] as const;
 const WAVE_PRESETS = ["sine", "triangle", "saw", "square", "wild", "custom"] as const;
 const DRIVE_PRESETS = ["identity", "soft", "hard", "asym", "custom"] as const;
 const CHORUS_PRESETS = ["sine", "triangle", "rise", "wild", "custom"] as const;
@@ -72,6 +73,7 @@ export type SessionDocument = {
     seconds: number;
     hasDrawn: boolean;
   };
+  lfos: Lfos;
   motion: {
     path: number[];
     mode: MotionMode;
@@ -141,6 +143,31 @@ function oneOf<T extends string>(value: unknown, options: readonly T[], label: s
 function curve(value: unknown, length: number, min: number, max: number, label: string): number[] {
   if (!Array.isArray(value) || value.length !== length) fail(`${label} has the wrong length.`);
   return value.map((sample, index) => numberIn(sample, min, max, `${label} sample ${index}`));
+}
+
+function parseLfo(value: unknown): Lfo {
+  const row = record(value, "LFO");
+  exactKeys(row, ["enabled", "path", "sync", "beats", "hz", "phase", "reverse", "depth", "cutoff", "pitch", "tremolo", "pan"], "LFO");
+  const beats = numberIn(row.beats, .25, 32, "LFO period") as Lfo["beats"];
+  if (!LFO_BEATS.includes(beats)) fail("Unsupported LFO subdivision.");
+  return {
+    enabled: booleanAt(row.enabled, "LFO switch"),
+    path: curve(row.path, LFO_SIZE, -1, 1, "LFO"),
+    sync: booleanAt(row.sync, "LFO sync"), beats,
+    hz: numberIn(row.hz, .02, 16, "LFO rate"),
+    phase: numberIn(row.phase, 0, 360, "LFO phase"),
+    reverse: booleanAt(row.reverse, "LFO direction"),
+    depth: numberIn(row.depth, 0, 1, "LFO depth"),
+    cutoff: numberIn(row.cutoff, -24, 24, "Filter modulation"),
+    pitch: numberIn(row.pitch, -50, 50, "Pitch modulation"),
+    tremolo: numberIn(row.tremolo, -100, 100, "Tremolo"),
+    pan: numberIn(row.pan, -100, 100, "Pan"),
+  };
+}
+
+function parseLfos(value: unknown): Lfos {
+  if (!Array.isArray(value) || value.length !== 2) fail("Expected two LFOs.");
+  return [parseLfo(value[0]), parseLfo(value[1])];
 }
 
 function slot(value: unknown, label: string): number[] | null {
@@ -238,13 +265,17 @@ export function parseSessionDocument(input: unknown): SessionDocument {
     const motion = record(root.motion, "Motion");
     exactKeys(filter, ["cutoff"], "Filter");
     root = {
-      ...root, version: SESSION_VERSION,
+      ...root, version: 3,
       filter: { ...filter, resonance: DEFAULT_RESONANCE },
       motion: upgradeV2Motion(motion),
     };
   }
+  if (root.format === SESSION_FORMAT && root.version === 3) {
+    if (Object.hasOwn(root, "lfos") || root.domain === "lfo") fail("Unexpected LFO data in old session.");
+    root = { ...root, version: SESSION_VERSION, lfos: defaultLfos() };
+  }
   exactKeys(root, [
-    "format", "version", "domain", "cycle", "envelope", "filter", "output",
+    "lfos", "format", "version", "domain", "cycle", "envelope", "filter", "output",
     "drive", "chorus", "space", "motion", "noteLoop",
   ], "Session");
   if (root.format !== SESSION_FORMAT) fail("This file is not a Phosphor session.");
@@ -306,6 +337,7 @@ export function parseSessionDocument(input: unknown): SessionDocument {
   const document: SessionDocument = {
     format: SESSION_FORMAT,
     version: SESSION_VERSION,
+    lfos: parseLfos(root.lfos),
     domain: oneOf(root.domain, DOMAINS, "Editor"),
     cycle,
     envelope: {

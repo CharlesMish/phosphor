@@ -15,7 +15,10 @@ export const noteLooper = new NoteLooper({
   unlock: () => synth.unlock(),
   now: () => synth.getContext()?.currentTime ?? 0,
   running: () => synth.getContext()?.state === 'running',
-  beginRun: run => synth.beginScheduledRun(run),
+  beginRun: (run, origin) => {
+    synth.beginScheduledRun(run);
+    synth.restartLfos(origin);
+  },
   schedule: (run, id, midi, start, end) => synth.scheduleNote(run, id, midi, start, end),
   cancel: () => synth.cancelScheduledNotes(),
   refresh: () => synth.refreshScheduledVoices(),
@@ -28,10 +31,10 @@ export const noteLooper = new NoteLooper({
 export function playTakeWithMotion() {
   const state = useSynthStore.getState();
   const take = noteLooper.getSnapshot();
-  if (!take.hasTake || take.state === 'recording' ||
-      !hasPlayableMotionRoute(state.motionRoutes, Boolean(state.slotA && state.slotB))) return;
+  if (!take.hasTake || take.state === 'recording') return;
   const startAt = noteLooper.play();
   if (startAt === undefined) return;
+  if (!hasPlayableMotionRoute(state.motionRoutes, Boolean(state.slotA && state.slotB))) return;
   state.playMotion(startAt);
   const owner = useSynthStore.getState().motionRunId;
   const unsubscribe = noteLooper.subscribe(() => {

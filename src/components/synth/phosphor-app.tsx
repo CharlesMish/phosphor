@@ -1,3 +1,4 @@
+import { LfoEditor } from "./lfo-editor";
 import { useEffect } from "react";
 import { synth } from "@/lib/synth/engine";
 import { useSynthStore } from "@/lib/synth/store";
@@ -99,7 +100,9 @@ export function PhosphorApp() {
         return;
       }
       if (e.repeat) return;
-      if (isEditableTarget(e.target)) return;
+      // A depth fader retains arrow-key focus while the letter keys play notes.
+      const fader = e.target instanceof HTMLElement && e.target.matches('.lf-editor input[type="range"]');
+      if (!fader && isEditableTarget(e.target)) return;
 
       if ((e.metaKey || e.ctrlKey) && e.code === "KeyZ") {
         e.preventDefault();
@@ -193,21 +196,19 @@ export function PhosphorApp() {
 
         <div className="phosphor-workspace">
           <section className="phosphor-drawing" aria-label="Sound editor">
-            {domain === "motion" ? <MotionEditor /> : <WaveformEditor />}
-            <div className="phosphor-editor-tools">
-              <PresetBar />
-            </div>
-            <div className="phosphor-domain-controls shrink-0">
-              {domain === "space" ? (
-                <SpaceBar />
-              ) : domain === "drive" ? (
-                <DriveBar />
-              ) : domain === "chorus" ? (
-                <ChorusBar />
-              ) : (
-                <MorphBar />
-              )}
-            </div>
+            {domain === "lfo" ? <LfoEditor /> : (
+              <>
+                {domain === "motion" ? <MotionEditor /> : <WaveformEditor />}
+                <div className="phosphor-editor-tools">
+                  <PresetBar />
+                </div>
+                <div className="phosphor-domain-controls shrink-0">
+                  {domain === "space" ? <SpaceBar /> :
+                   domain === "drive" ? <DriveBar /> :
+                   domain === "chorus" ? <ChorusBar /> : <MorphBar />}
+                </div>
+              </>
+            )}
           </section>
           <aside className="phosphor-output" aria-label="Output and sound settings">
             <Oscilloscope />

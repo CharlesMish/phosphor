@@ -207,6 +207,7 @@ export class ChordLoopController {
     this.run += 1;
     synth.beginScheduledRun(this.run);
     const start = ctx.currentTime + 0.05;
+    synth.restartLfos(start);
     this.passes = [this.makePass(0, start)];
     this.update({ playing: true, pending: false, chordIndex: 0, progress: 0, message: "" });
     const run = this.run;

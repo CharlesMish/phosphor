@@ -1,4 +1,5 @@
-import { useRef, type PointerEvent } from "react";
+import { useEffect, useRef, type PointerEvent } from "react";
+import { sampleLfo, type LfoIndex } from "@/lib/synth/lfo";
 import { synth } from "@/lib/synth/engine";
 import {
   clampResonance, cutoffFromHz, cutoffHz, lowpassDb, DEFAULT_RESONANCE,
@@ -13,12 +14,38 @@ const hzAt = (px: number) => 90 * (24000 / 90) ** ((px - 8) / (width - 16));
 const y = (db: number) => Math.min(bottom, 36 - db * 3);
 const ticks = [100, 200, 500, 1000, 2000, 5000, 10000, 20000];
 
+/** The solid point remains the editable cutoff. The second marker follows the
+ * summed target in semitones, before the audio graph's edge smoothing. */
+function LfoMarker({ hz, db, rate }: { hz: number; db: number; rate: number }) {
+  const lfos = useSynthStore(s => s.lfos);
+  const marker = useRef<SVGGElement>(null);
+  useEffect(() => {
+    let frame = 0;
+    function tick() {
+      let semitones = 0;
+      for (const [i, lfo] of lfos.entries()) {
+        if (lfo.enabled) semitones += lfo.depth * lfo.cutoff * sampleLfo(lfo.path, synth.lfoPhase(i as LfoIndex));
+      }
+      const effective = Math.min(rate / 2, hz * 2 ** (semitones / 12));
+      marker.current?.setAttribute("transform", `translate(${Math.max(3, Math.min(width - 3, x(effective)))},${y(db)})`);
+      frame = requestAnimationFrame(tick);
+    }
+    tick();
+    return () => cancelAnimationFrame(frame);
+  }, [hz, db, rate, lfos]);
+  return <g ref={marker} pointerEvents="none" stroke="#9be6dc" fill="var(--ph-plot)" aria-hidden>
+    <path d={`M0 0V${bottom - y(db)}`} strokeDasharray="2 3" opacity=".7" />
+    <circle r="3" strokeWidth="1.5" />
+  </g>;
+}
+
 export function FilterResponse() {
   const cutoff = useSynthStore(s => s.cutoff);
   const db = useSynthStore(s => s.resonance);
   const setParam = useSynthStore(s => s.setParam);
   const route = useSynthStore(s => s.motionRoutes.cutoff);
   const moving = useSynthStore(s => s.motionPlaying && (s.motionRoutes.cutoff.enabled || s.motionRoutes.resonance.enabled));
+  const modulated = useSynthStore(s => s.lfos.some(l => l.enabled && l.depth && l.cutoff));
   const ready = useSynthStore(s => s.audioReady);
   const rate = (ready && synth.getContext()?.sampleRate) || 48000;
   const hz = cutoffHz(cutoff);
@@ -58,7 +85,9 @@ export function FilterResponse() {
   return (
     <div className="col-span-2">
       <div className="flex items-center justify-between font-mono text-xs uppercase tracking-wider text-muted">
-        <span>Low-pass{moving && <span className="text-active"> · Motion</span>}</span>
+        <span className="tracking-normal">Low-pass{moving && <span className="text-active"> · Motion</span>}
+          {modulated && <span style={{color:"#9be6dc"}} title="The mint ring tracks the LFO cutoff target."> · LFO</span>}
+        </span>
         <button type="button" onClick={() => setParam("resonance", DEFAULT_RESONANCE)}
           aria-label="Reset resonance" className="h-8 text-[11px] text-active hover:underline" title="Restore the original +0.7 dB response">
           Reset Q
@@ -82,6 +111,7 @@ export function FilterResponse() {
         <path d={`M${x(hz)} 0V84`} stroke="var(--ph-active)" strokeDasharray="2 3" />
         <circle cx={x(hz)} cy={y(db)} r="9" fill="var(--ph-active)" opacity=".22" />
         <circle cx={x(hz)} cy={y(db)} r="4" fill="var(--ph-trace-primary)" stroke="var(--ph-plot)" />
+        {modulated && <LfoMarker hz={hz} db={db} rate={rate} />}
         <g fontSize="10" className="font-mono" fill="var(--ph-text-muted)">
           <text x="5" y="99">100</text><text x={x(1000)} y="99" textAnchor="middle">1k</text>
           <text x={x(10000)} y="99" textAnchor="middle">10k</text><text x="227" y="99" textAnchor="end">Hz</text>
