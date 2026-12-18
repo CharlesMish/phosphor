@@ -22,7 +22,7 @@ export function MotionPlaybackController() {
       beats: state.motionBeats,
       mode: state.motionMode,
     } as const;
-    const startedAt = clockSeconds();
+    const startedAt = state.motionStartAt ?? clockSeconds();
 
     const tick = () => {
       const frame = motionFrameAtTime(path, clockSeconds() - startedAt, timing);

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import {
   readCanvasTreatmentTokens,
   type CanvasTreatmentTokens,
 } from "@/lib/presentation/canvas-tokens";
 import { useTreatment } from "@/lib/presentation/treatment";
+import { noteLooper } from "@/lib/synth/looper-runtime";
 import { synth } from "@/lib/synth/engine";
 import {
   MOTION_SIZE,
@@ -66,6 +67,7 @@ function drawPlotGrid(
 export function MotionEditor() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { treatment } = useTreatment();
+  const hasTake = useSyncExternalStore(noteLooper.subscribe, () => noteLooper.getSnapshot().hasTake);
   const motionPath = useSynthStore((s) => s.motionPath);
   const motionPlaying = useSynthStore((s) => s.motionPlaying);
   const motionProgress = useSynthStore((s) => s.motionProgress);
@@ -313,7 +315,9 @@ export function MotionEditor() {
         aria-disabled={!armed}
       />
         <p className="phosphor-editor-caption" aria-live="polite">
-          {armed ? "Choose a shape or draw automation. Select Loop to repeat; hold a note and press Play." : "Enable an effect destination below, or capture A and B in Cycle to automate their blend"}
+          {!armed ? "Enable Cutoff below to sweep the filter, or capture A and B in Cycle to automate their blend."
+            : hasTake ? "Play with notes starts the take and this drawing together. Drag the filter dot to take over."
+            : "Choose a shape or draw a path. Hold a note and press Play."}
         </p>
     </div>
   );

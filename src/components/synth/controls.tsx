@@ -17,6 +17,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Segmented } from "@/components/ui/segmented";
+import { FilterResponse } from "./filter-response";
+import { cutoffHz, MIN_RESONANCE, MAX_RESONANCE } from "@/lib/synth/filter";
 import { SoundShelf } from "./sound-shelf";
 import { SessionMenu } from "./session-menu";
 import { TreatmentSelector } from "./treatment-selector";
@@ -177,6 +179,7 @@ function Param({
         step={step}
         value={[value]}
         onValueChange={(v) => onChange(v[0] ?? value)}
+        aria-valuetext={display}
         aria-label={label}
       />
     </label>
@@ -187,10 +190,11 @@ export function SideParams() {
   const attack = useSynthStore((s) => s.attack);
   const release = useSynthStore((s) => s.release);
   const cutoff = useSynthStore((s) => s.cutoff);
+  const resonance = useSynthStore((s) => s.resonance);
   const setParam = useSynthStore((s) => s.setParam);
 
   return (
-    <div className="phosphor-envelope grid grid-cols-3 gap-2 rounded-lg bg-surface p-3 shadow-border lg:flex lg:flex-col lg:gap-3">
+    <div className="phosphor-envelope grid grid-cols-2 gap-x-4 gap-y-1 bg-surface p-3">
       <Param
         label="Attack"
         value={attack}
@@ -209,14 +213,24 @@ export function SideParams() {
         step={0.01}
         onChange={(v) => setParam("release", v)}
       />
+      <FilterResponse />
       <Param
-        label="Low-pass"
+        label="Cutoff"
         value={cutoff}
-        display={cutoff > 0.97 ? "open" : `${Math.round(180 * Math.pow(100, cutoff))} Hz`}
+        display={`${Math.round(cutoffHz(cutoff))} Hz`}
         min={0}
         max={1}
-        step={0.01}
+        step={0.001}
         onChange={(v) => setParam("cutoff", v)}
+      />
+      <Param
+        label="Resonance"
+        value={resonance}
+        display={`${resonance > 0 ? "+" : ""}${resonance.toFixed(1)} dB`}
+        min={MIN_RESONANCE}
+        max={MAX_RESONANCE}
+        step={0.1}
+        onChange={(v) => setParam("resonance", v)}
       />
     </div>
   );
@@ -333,7 +347,7 @@ export function PresetBar() {
             >
               {MOTION_BEAT_LENGTHS.map((beats) => (
                 <option key={beats} value={beats}>
-                  {beats} {beats === 1 ? "beat" : "beats"}
+                  {beats > 8 ? `${beats / 4} bars` : `${beats} ${beats === 1 ? "beat" : "beats"}`}
                 </option>
               ))}
             </select>
@@ -359,7 +373,7 @@ export function PresetBar() {
           <Button
             variant={motionPlaying ? "solid" : "outline"}
             size="sm"
-            onClick={playMotion}
+            onClick={() => playMotion()}
             disabled={!motionArmed}
             className="h-9 px-3"
             aria-label={motionPlaying ? "Retrigger Motion" : "Play Motion"}
@@ -370,6 +384,7 @@ export function PresetBar() {
           <Button
             variant="subtle"
             size="sm"
+            aria-label="Stop Motion"
             onClick={stopMotion}
             disabled={!motionPlaying}
             className="h-9 px-3"

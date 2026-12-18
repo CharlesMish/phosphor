@@ -1,3 +1,4 @@
+import { clampResonance, DEFAULT_RESONANCE } from "./filter";
 import { create } from "zustand";
 import {
   OSCILLATOR_SAMPLE_TARGET,
@@ -104,6 +105,7 @@ type SynthState = {
   volume: number;
   trimDb: number;
   cutoff: number;
+  resonance: number;
   octave: number;
   activeNotes: number[];
   audioReady: boolean;
@@ -116,6 +118,7 @@ type SynthState = {
   motionPlaying: boolean;
   motionProgress: number;
   motionRunId: number;
+  motionStartAt: number | null;
   motionBpm: number;
   motionBeats: MotionBeats;
   motionMode: MotionMode;
@@ -162,6 +165,7 @@ export type SavedSessionPatch = {
   attack: number;
   release: number;
   cutoff: number;
+  resonance: number;
   volume: number;
   trimDb: number;
   octave: number;
@@ -208,7 +212,7 @@ type SynthActions = {
   setLiveMotionPath: (path: number[]) => void;
   applyMotionPreset: (preset: MotionPreset) => void;
   finishMotionGesture: (before: number[], after: number[]) => void;
-  playMotion: () => void;
+  playMotion: (startAt?: number) => void;
   stopMotion: () => void;
   setMotionBpm: (bpm: number) => void;
   setMotionBeats: (beats: MotionBeats) => void;
@@ -372,11 +376,13 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
         morphLive: true,
       });
     }
-    for (const id of ["driveAmount", "chorusMix", "spaceMix"] as const) {
+    for (const id of ["cutoff", "resonance", "driveAmount", "chorusMix", "spaceMix"] as const) {
       if (routes[id].enabled) next[id] = mapMotionRoute(id, routes[id], u);
     }
     set(next);
     if (cycle) synth.setCycleMorph(state.slotA!, state.slotB!, next.morph!, immediate);
+    if (next.cutoff !== undefined && next.cutoff !== state.cutoff) synth.setParams({ cutoff: next.cutoff });
+    if (next.resonance !== undefined && next.resonance !== state.resonance) synth.setParams({ resonance: next.resonance });
     if (next.driveAmount !== undefined && next.driveAmount !== state.driveAmount) {
       applyDrive(state.driveCurve, next.driveAmount, state.driveSafe);
     }
@@ -398,6 +404,7 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
   volume: 0.72,
   trimDb: 0,
   cutoff: 1,
+  resonance: DEFAULT_RESONANCE,
   octave: 0,
   activeNotes: [],
   audioReady: false,
@@ -411,6 +418,7 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
   motionPlaying: false,
   motionProgress: 0,
   motionRunId: 0,
+  motionStartAt: null,
   motionBpm: DEFAULT_MOTION_BPM,
   motionBeats: DEFAULT_MOTION_BEATS,
   motionMode: DEFAULT_MOTION_MODE,
@@ -708,7 +716,7 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
     });
   },
 
-  playMotion: () => {
+  playMotion: (startAt) => {
     const { slotA, slotB, motionPath, motionRunId, motionRoutes } = get();
     if (!hasPlayableMotionRoute(motionRoutes, Boolean(slotA && slotB))) return;
     synth.unlock();
@@ -717,6 +725,7 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
       motionPlaying: true,
       motionProgress: 0,
       motionRunId: nextRunId,
+      motionStartAt: startAt ?? null,
     });
   },
 
@@ -1067,6 +1076,11 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
   },
 
   setParam: (key, value) => {
+    if (!Number.isFinite(value)) return;
+    if (key === "cutoff" || key === "resonance") {
+      stopForManualRoute(key);
+      value = key === "cutoff" ? clampMotionValue(value) : clampResonance(value);
+    }
     set({ [key]: value } as Partial<SynthState>);
     synth.setParams({ [key]: value });
     synth.unlock();
@@ -1095,6 +1109,7 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
       attack: patch.attack,
       release: patch.release,
       cutoff: patch.cutoff,
+      resonance: patch.resonance,
       volume: patch.volume,
       trimDb: patch.trimDb,
       octave: patch.octave,
@@ -1121,6 +1136,8 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
       motionMode: patch.motionMode,
       motionRoutes: {
         cycle: { ...patch.motionRoutes.cycle },
+        cutoff: { ...patch.motionRoutes.cutoff },
+        resonance: { ...patch.motionRoutes.resonance },
         driveAmount: { ...patch.motionRoutes.driveAmount },
         chorusMix: { ...patch.motionRoutes.chorusMix },
         spaceMix: { ...patch.motionRoutes.spaceMix },
@@ -1128,6 +1145,7 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
       motionPlaying: false,
       motionProgress: 0,
       motionRunId: get().motionRunId + 1,
+      motionStartAt: null,
       activeNotes: [],
       past: [],
       future: [],
@@ -1146,6 +1164,7 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
       volume: patch.volume,
       trimDb: patch.trimDb,
       cutoff: patch.cutoff,
+      resonance: patch.resonance,
     });
     synth.setDriveState(patch.driveCurve, patch.driveAmount, patch.driveSafe);
     synth.setChorusCurve(patch.chorusCurve);

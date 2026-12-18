@@ -10,7 +10,8 @@ import {
   type MotionBeats,
   type MotionMode,
 } from "./motion";
-import { motionRouteLimit } from "./motion-routing";
+import { DEFAULT_MOTION_ROUTES, motionRouteFloor, motionRouteLimit, type MotionNumericRouteId } from "./motion-routing";
+import { DEFAULT_RESONANCE, MAX_RESONANCE, MIN_RESONANCE } from "./filter";
 import { LOOP_BARS, type LoopBars, type NoteEvent } from "./note-looper";
 import {
   SPACE_MAX_SECONDS,
@@ -21,8 +22,8 @@ import {
 import { WAVE_SIZE, type WavePreset } from "./waveform";
 
 export const SESSION_FORMAT = "phosphor-session";
-export const SESSION_VERSION = 2;
-export const SESSION_STORAGE_KEY = "phosphor.session.v2";
+export const SESSION_VERSION = 3;
+export const SESSION_STORAGE_KEY = "phosphor.session.v3";
 export const SESSION_EVENT_LIMIT = 4096;
 
 const DOMAINS = ["cycle", "motion", "drive", "chorus", "space"] as const;
@@ -47,7 +48,7 @@ export type SessionDocument = {
     morphLive: boolean;
   };
   envelope: { attack: number; release: number };
-  filter: { cutoff: number };
+  filter: { cutoff: number; resonance: number };
   output: { volume: number; octave: number; trimDb: number };
   drive: {
     curve: number[];
@@ -78,6 +79,8 @@ export type SessionDocument = {
     beats: MotionBeats;
     routes: {
       cycle: { enabled: boolean; inverted: boolean };
+      cutoff: { enabled: boolean; from: number; to: number };
+      resonance: { enabled: boolean; from: number; to: number };
       driveAmount: { enabled: boolean; from: number; to: number };
       chorusMix: { enabled: boolean; from: number; to: number };
       spaceMix: { enabled: boolean; from: number; to: number };
@@ -153,16 +156,29 @@ function sameCurve(a: number[], b: number[]): boolean {
 
 function numericRoute(
   value: unknown,
-  id: "driveAmount" | "chorusMix" | "spaceMix",
+  id: MotionNumericRouteId,
   label: string,
 ): { enabled: boolean; from: number; to: number } {
   const route = record(value, label);
   exactKeys(route, ["enabled", "from", "to"], label);
+  const floor = motionRouteFloor(id);
   const limit = motionRouteLimit(id);
   return {
     enabled: booleanAt(route.enabled, `${label} enabled`),
-    from: numberIn(route.from, 0, limit, `${label} from`),
-    to: numberIn(route.to, 0, limit, `${label} to`),
+    from: numberIn(route.from, floor, limit, `${label} from`),
+    to: numberIn(route.to, floor, limit, `${label} to`),
+  };
+}
+
+/** Upgrade only the original four-route schema. Never discard unknown DSP fields. */
+export function upgradeV2Motion(motion: Record<string, unknown>) {
+  const routes = record(motion.routes, "Motion routes");
+  exactKeys(routes, ["cycle", "driveAmount", "chorusMix", "spaceMix"], "Motion routes");
+  integerIn(motion.beats, 1, 8, "Motion length");
+  return {
+    ...motion, routes: {
+      ...routes, cutoff: { ...DEFAULT_MOTION_ROUTES.cutoff }, resonance: { ...DEFAULT_MOTION_ROUTES.resonance },
+    },
   };
 }
 
@@ -215,7 +231,17 @@ export function parseSessionDocument(input: unknown): SessionDocument {
   if (root.format === SESSION_FORMAT && root.version === 1) {
     const output = record(root.output, "Output");
     exactKeys(output, ["volume", "octave"], "Output");
-    root = { ...root, version: SESSION_VERSION, output: { ...output, trimDb: 0 } };
+    root = { ...root, version: 2, output: { ...output, trimDb: 0 } };
+  }
+  if (root.format === SESSION_FORMAT && root.version === 2) {
+    const filter = record(root.filter, "Filter");
+    const motion = record(root.motion, "Motion");
+    exactKeys(filter, ["cutoff"], "Filter");
+    root = {
+      ...root, version: SESSION_VERSION,
+      filter: { ...filter, resonance: DEFAULT_RESONANCE },
+      motion: upgradeV2Motion(motion),
+    };
   }
   exactKeys(root, [
     "format", "version", "domain", "cycle", "envelope", "filter", "output",
@@ -244,7 +270,7 @@ export function parseSessionDocument(input: unknown): SessionDocument {
   const envelopeIn = record(root.envelope, "Envelope");
   exactKeys(envelopeIn, ["attack", "release"], "Envelope");
   const filterIn = record(root.filter, "Filter");
-  exactKeys(filterIn, ["cutoff"], "Filter");
+  exactKeys(filterIn, ["cutoff", "resonance"], "Filter");
   const outputIn = record(root.output, "Output");
   exactKeys(outputIn, ["volume", "octave", "trimDb"], "Output");
   const driveIn = record(root.drive, "Drive");
@@ -267,12 +293,12 @@ export function parseSessionDocument(input: unknown): SessionDocument {
   const motionIn = record(root.motion, "Motion");
   exactKeys(motionIn, ["path", "mode", "bpm", "beats", "routes"], "Motion");
   const routesIn = record(motionIn.routes, "Motion routes");
-  exactKeys(routesIn, ["cycle", "driveAmount", "chorusMix", "spaceMix"], "Motion routes");
+  exactKeys(routesIn, ["cycle", "cutoff", "resonance", "driveAmount", "chorusMix", "spaceMix"], "Motion routes");
   const cycleRoute = record(routesIn.cycle, "Cycle route");
   exactKeys(cycleRoute, ["enabled", "inverted"], "Cycle route");
   const loopIn = record(root.noteLoop, "Note loop");
   exactKeys(loopIn, ["bars", "events"], "Note loop");
-  const beats = integerIn(motionIn.beats, 1, 8, "Motion length") as MotionBeats;
+  const beats = integerIn(motionIn.beats, 1, 32, "Motion length") as MotionBeats;
   if (!MOTION_BEAT_LENGTHS.includes(beats)) fail("Motion length is unsupported.");
   const bars = integerIn(loopIn.bars, 1, 16, "Note loop length") as LoopBars;
   if (!LOOP_BARS.includes(bars)) fail("Note loop length is unsupported.");
@@ -286,7 +312,10 @@ export function parseSessionDocument(input: unknown): SessionDocument {
       attack: numberIn(envelopeIn.attack, 0.004, 0.8, "Attack"),
       release: numberIn(envelopeIn.release, 0.03, 2.2, "Release"),
     },
-    filter: { cutoff: numberIn(filterIn.cutoff, 0, 1, "Low-pass") },
+    filter: {
+      cutoff: numberIn(filterIn.cutoff, 0, 1, "Low-pass"),
+      resonance: numberIn(filterIn.resonance, MIN_RESONANCE, MAX_RESONANCE, "Resonance"),
+    },
     output: {
       trimDb: numberIn(outputIn.trimDb, -48, 0, "Sound trim"),
       volume: numberIn(outputIn.volume, 0, 1, "Volume"),
@@ -318,6 +347,8 @@ export function parseSessionDocument(input: unknown): SessionDocument {
           enabled: booleanAt(cycleRoute.enabled, "Cycle route enabled"),
           inverted: booleanAt(cycleRoute.inverted, "Cycle route inverted"),
         },
+        cutoff: numericRoute(routesIn.cutoff, "cutoff", "Cutoff route"),
+        resonance: numericRoute(routesIn.resonance, "resonance", "Resonance route"),
         driveAmount: numericRoute(routesIn.driveAmount, "driveAmount", "Drive route"),
         chorusMix: numericRoute(routesIn.chorusMix, "chorusMix", "Chorus route"),
         spaceMix: numericRoute(routesIn.spaceMix, "spaceMix", "Space route"),

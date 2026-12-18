@@ -44,6 +44,7 @@ export function patchFrom(document: SessionDocument): SavedSessionPatch {
     attack: document.envelope.attack,
     release: document.envelope.release,
     cutoff: document.filter.cutoff,
+    resonance: document.filter.resonance,
     volume: document.output.volume,
     trimDb: document.output.trimDb,
     octave: document.output.octave,
@@ -89,7 +90,7 @@ export function captureSession(): SessionDocument {
       morphLive: state.morphLive,
     },
     envelope: { attack: state.attack, release: state.release },
-    filter: { cutoff: state.cutoff },
+    filter: { cutoff: state.cutoff, resonance: state.resonance },
     output: { volume: state.volume, octave: state.octave, trimDb: state.trimDb },
     drive: {
       curve: state.driveCurve,
@@ -166,7 +167,7 @@ export function restoreLocalSession(storage: SessionStorageLike | null = browser
   catch { localRestoreReport = "unavailable"; return localRestoreReport; }
   if (!raw) {
     try {
-      const oldSession = storage.getItem("phosphor.session.v1");
+      const oldSession = storage.getItem("phosphor.session.v2") ?? storage.getItem("phosphor.session.v1");
       const oldSound = storage.getItem("phosphor.sound.current.v1");
       if (oldSession) {
         applySession(parseJsonFile(oldSession));

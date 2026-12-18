@@ -1,3 +1,4 @@
+import { hasPlayableMotionRoute } from './motion-routing';
 import { synth } from './engine';
 import { PerformanceInput } from './performance';
 import { NoteLooper } from './note-looper';
@@ -21,6 +22,25 @@ export const noteLooper = new NoteLooper({
   interval: (fn, ms) => window.setInterval(fn, ms),
   clearInterval: timer => window.clearInterval(timer as number),
 }, performanceInput, useSynthStore.getState().motionBpm);
+
+/** Start both from the scheduled downbeat. A manually retriggered Motion
+ * gets a new run ID and is independent of the original take again. */
+export function playTakeWithMotion() {
+  const state = useSynthStore.getState();
+  const take = noteLooper.getSnapshot();
+  if (!take.hasTake || take.state === 'recording' ||
+      !hasPlayableMotionRoute(state.motionRoutes, Boolean(state.slotA && state.slotB))) return;
+  const startAt = noteLooper.play();
+  if (startAt === undefined) return;
+  state.playMotion(startAt);
+  const owner = useSynthStore.getState().motionRunId;
+  const unsubscribe = noteLooper.subscribe(() => {
+    if (noteLooper.getSnapshot().state === 'playing') return;
+    unsubscribe();
+    const current = useSynthStore.getState();
+    if (current.motionPlaying && current.motionRunId === owner) current.stopMotion();
+  });
+}
 
 /** Mounted once by the instrument. Both BPM controls use the existing store field. */
 export function connectLooperTempo() {

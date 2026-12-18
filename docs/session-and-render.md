@@ -1,6 +1,6 @@
 # Session files and phrase rendering
 
-Phosphor keeps one session document, `phosphor-session` version 1. Saving, the
+Phosphor keeps one session document, `phosphor-session` version 3. Saving, the
 browser's local copy, and phrase rendering all read that document. It is a
 snapshot of the instrument store plus the completed note loop. It is not a
 second synthesizer and it is not a recording of live playback.
@@ -13,7 +13,7 @@ second synthesizer and it is not a recording of live playback.
   exactly the blend those endpoints produce. Loading does not renormalize them.
 - Drive, Chorus, and Space shapes, with their preset labels, amounts, mixes,
   Drive Safe, Chorus period, Space seed, Metal, and length.
-- Envelope attack and release, low-pass, master volume, and keyboard octave.
+- Attack, release, low-pass cutoff and resonance, sound trim, volume and octave.
 - Motion's path, mode, tempo, length, and each destination's enable flag and
   range. Reversed ranges are stored as written.
 - The note loop's bar length and the completed note events, in beats.
@@ -36,7 +36,9 @@ panel is showing after a reload.
   Reloading during a recording restores the last completed session, not the
   notes captured so far.
 
-Local storage uses the key `phosphor.session.v1`. A file that fails validation
+Local storage uses `phosphor.session.v3`. Imports from v1 and v2 restore the
+original +0.7 dB resonance with both filter routes off. The older browser
+keys remain intact. A file that fails validation
 is not applied: the sounding session, including a take that is already loaded,
 stays as it was. An unreadable local copy is removed so the instrument can open
 on its defaults. Restoring a session stops Motion and the note loop, releases
@@ -88,6 +90,12 @@ Motion is sampled at 30 Hz. Those times, and the note-queue times, are snapped
 to the offline render quantum of 128 frames (about 2.7 ms at 48 kHz). The value
 used is the Motion frame at the quantum's actual audio time.
 
+Filter automation starts at the first mapped frame, including when a sound
+has no A/B slots. A normalized cutoff of `x` maps to `180 × 100^x` Hz.
+Resonance uses dB at cutoff. Both controls use 30 ms exponential smoothing.
+Offline renders sum voices in fixed pairs before the filter and install the
+Space impulse once to avoid a redundant crossfade at the start of each take.
+
 Cycle morph then ramps its two gains linearly over 32 ms. Chorus mix and Space
 mix ease with the existing 30 ms gain smoothing. Drive replaces its transfer
 curve on that control frame, with the existing guard-gain smoothing. Voice
@@ -97,6 +105,8 @@ is a deterministic control-rate schedule. It is not sample-accurate automation.
 
 ### What stays different from ordinary playback
 
+**Play with notes** starts Motion at the take's scheduled downbeat. Stopping
+the take ends that Motion run. Retriggering Motion explicitly makes it independent.
 Ordinary Play still loops the take on its own clock. Motion Play still has its
 own phase. Neither is pulled into the render clock, and the render is not a
 recording of them.

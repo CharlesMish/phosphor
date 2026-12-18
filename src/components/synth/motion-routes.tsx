@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { cutoffFromHz, cutoffHz, MIN_HZ, MAX_HZ, MIN_RESONANCE, MAX_RESONANCE } from "@/lib/synth/filter";
 import {
   motionRouteLimit,
   type MotionNumericRoute,
@@ -8,7 +10,7 @@ import {
 import { useSynthStore } from "@/lib/synth/store";
 import { cn } from "@/lib/utils";
 
-function PercentEndpoint({
+function Endpoint({
   route,
   endpoint,
   value,
@@ -20,24 +22,38 @@ function PercentEndpoint({
   label: string;
 }) {
   const setEndpoint = useSynthStore((s) => s.setMotionRouteEndpoint);
+  const hz = route === "cutoff";
+  const db = route === "resonance";
+  const units = hz ? "Hz" : db ? "dB" : "%";
+  const display = hz ? Math.round(cutoffHz(value)) : db ? Number(value.toFixed(1)) : Math.round(value * 100);
+  // Keep partial input (particularly a minus sign or the first digit of a
+  // frequency) local until commit. Revert an empty edit to the saved value.
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <label className="flex items-center gap-1">
-      <span className="sr-only">{label}</span>
+      <span className="sr-only">{label} ({units})</span>
       <input
         type="number"
-        min={0}
-        max={motionRouteLimit(route) * 100}
-        step={1}
-        value={Math.round(value * 100)}
-        onChange={(event) => {
-          const percent = event.currentTarget.valueAsNumber;
-          if (Number.isFinite(percent)) {
-            setEndpoint(route, endpoint, percent / 100);
-          }
+        min={hz ? MIN_HZ : db ? MIN_RESONANCE : 0}
+        max={hz ? MAX_HZ : db ? MAX_RESONANCE : motionRouteLimit(route) * 100}
+        step={db ? 0.1 : 1}
+        value={draft ?? display}
+        onChange={e => setDraft(e.currentTarget.value)}
+        onKeyDown={e => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") setDraft(null);
         }}
-        className="h-9 w-16 rounded bg-surface-2 px-1.5 text-right font-mono text-xs tabular-nums text-fg shadow-border outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:opacity-45"
+        onBlur={e => {
+          const n = e.currentTarget.valueAsNumber;
+          if (draft !== null && Number.isFinite(n)) {
+            setEndpoint(route, endpoint, hz ? cutoffFromHz(Math.round(n)) : db ? Math.round(n * 10) / 10 : n / 100);
+          }
+          setDraft(null);
+        }}
+        className={cn("h-9 rounded bg-surface-2 px-1 text-right font-mono text-xs tabular-nums text-fg shadow-border outline-none focus-visible:ring-2 focus-visible:ring-focus/50 disabled:opacity-75",
+          hz ? "w-[4.5rem]" : "w-14")}
       />
-      <span className="text-xs text-muted">%</span>
+      <span className="text-xs text-muted" aria-hidden>{units}</span>
     </label>
   );
 }
@@ -96,14 +112,14 @@ function NumericRouteRow({
     <div className="flex min-h-11 flex-wrap items-center gap-2 rounded-md bg-surface px-2 py-0.5 shadow-border">
       <RouteToggle route={id} checked={route.enabled} label={label} />
       <div className="ml-auto flex items-center gap-1 font-mono text-xs text-faint">
-        <PercentEndpoint
+        <Endpoint
           route={id}
           endpoint="from"
           value={route.from}
           label={`${label} Motion from`}
         />
         <span aria-hidden>→</span>
-        <PercentEndpoint
+        <Endpoint
           route={id}
           endpoint="to"
           value={route.to}
@@ -127,7 +143,7 @@ export function MotionRoutes() {
     >
       <div className="mb-1 flex items-center gap-2 font-mono text-xs uppercase tracking-[0.16em] text-faint">
         <span>Destinations</span>
-        <span className="text-muted">One shape · synchronized amounts</span>
+        <span className="text-muted">One shared shape</span>
       </div>
       <div className="grid gap-1 sm:grid-cols-2">
         <div className="flex min-h-11 flex-wrap items-center gap-2 rounded-md bg-surface px-2 py-0.5 shadow-border">
@@ -144,11 +160,9 @@ export function MotionRoutes() {
               : "Needs A+B"}
           </span>
         </div>
-        <NumericRouteRow
-          id="driveAmount"
-          label="Drive amount"
-          route={routes.driveAmount}
-        />
+        <NumericRouteRow id="driveAmount" label="Drive amount" route={routes.driveAmount} />
+        <NumericRouteRow id="cutoff" label="Cutoff" route={routes.cutoff} />
+        <NumericRouteRow id="resonance" label="Resonance" route={routes.resonance} />
         <NumericRouteRow
           id="chorusMix"
           label="Chorus wet"
@@ -160,7 +174,7 @@ export function MotionRoutes() {
           route={routes.spaceMix}
         />
       </div>
-      <p className="mt-2 text-xs leading-relaxed text-muted">Ranges follow the bottom → top of the graph. Drive automation is capped at 25%; its Identity curve stays clean. Stop holds the current values; moving an automated control stops Motion.</p>
+      <p className="mt-2 text-xs leading-relaxed text-muted">Ranges run from the bottom of the drawing to the top. Reverse a pair to move in the opposite direction. Drive is capped at 25%. Moving an automated control stops Motion.</p>
     </fieldset>
   );
 }

@@ -51,7 +51,7 @@ export type SoundSnapshot = {
     bpm: number;
     beats: MotionBeats;
     mode: MotionMode;
-    routes: MotionRoutes;
+    routes: Omit<MotionRoutes, "cutoff" | "resonance">;
   };
 };
 
@@ -107,6 +107,7 @@ export function cleanSoundName(name: unknown): string {
 }
 
 export function snapshotSound(source: SoundSource, name: string, savedAt = new Date()): SoundSnapshot {
+  const { cutoff: _cutoff, resonance: _resonance, ...routes } = source.motionRoutes;
   return {
     format: SOUND_FORMAT,
     version: SOUND_VERSION,
@@ -151,7 +152,7 @@ export function snapshotSound(source: SoundSource, name: string, savedAt = new D
       bpm: source.motionBpm,
       beats: source.motionBeats,
       mode: source.motionMode,
-      routes: structuredClone(source.motionRoutes) as MotionRoutes,
+      routes: structuredClone(routes),
     },
   };
 }

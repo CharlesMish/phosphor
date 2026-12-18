@@ -157,7 +157,7 @@ try {
     expression: `JSON.stringify({
       statuses: [...document.querySelectorAll('[role="status"]')].map((node) => node.textContent),
       session: document.querySelector("#session-status")?.textContent ?? "",
-      stored: (() => { try { return JSON.parse(localStorage.getItem("phosphor.session.v2")).noteLoop.events.length; } catch { return null; } })(),
+      stored: (() => { try { return JSON.parse(localStorage.getItem("phosphor.session.v3")).noteLoop.events.length; } catch { return null; } })(),
     })`,
     returnByValue: true,
   });

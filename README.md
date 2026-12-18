@@ -8,7 +8,8 @@ Phosphor is a browser instrument built around directly manipulating DSP structur
 
 - **CYCLE** — draw one oscillator period; the drawing becomes a Web Audio `PeriodicWave`.
 - **A/B Morph** — capture two cycles and continuously interpolate between them while notes are held.
-- **MOTION** — draw a BPM-synchronized A/B morph trajectory and audition it live.
+- **MOTION** — draw a shared path for the filter, A/B morph and effects.
+- **Low-pass** — move the dot horizontally for cutoff and vertically for resonance.
 - **DRIVE** — draw the transfer function applied after the low-pass filter.
 - **CHORUS** — draw the stereo delay-time cycle between DRIVE and SPACE.
 - **SPACE** — draw the normalized macro contour of a 1–3 second impulse response; deterministic microstructure underneath it becomes the actual convolution IR.
@@ -166,12 +167,33 @@ node scripts/export-standalone.mjs
 Open `dist/phosphor.html` directly in a browser. The export command fetches the
 existing Google Fonts assets once; the exported instrument needs no network.
 
+## Blue Hour · String Machine
+
+Choose **Session → Blue Hour · String Machine** and confirm the change to load
+an editable eight-bar take at 80 BPM. Save the current session first if you want
+to keep it. In Motion, press **Play with notes**. Listen for the high E just
+after bar five begins. The filter opens from 390 Hz to 5.2 kHz as resonance
+falls from +3.8 to +1.1 dB. The original oscillator, chorus and room stay fixed.
+
+**Stop both** releases the take and stops automation. Drag the filter dot
+to take control while the notes continue. Ordinary **Play** in the Motion
+panel still starts the drawing alone. Use **Export WAV** to render the
+completed phrase with its enabled routes from beat one.
+
+To make a listening copy that starts on the study in an empty workspace,
+build with `VITE_PHOSPHOR_STUDY=blue-hour npm run build` before the standalone
+export. Normal builds start as before. Neither build starts audio automatically.
+
 ## Shared Motion destinations
 
 Motion now sends one sampled automation value to any combination of Cycle A/B,
-Drive Amount, Chorus wet mix, and Space wet mix. Each effect has a From/To range;
-reverse the endpoints for opposing movement. Cycle remains the only destination
-on by default. Effects-only Motion works without captured A/B waves.
+Cutoff, Resonance, Drive Amount, Chorus wet mix and Space wet mix. Reverse a
+From/To pair for opposing movement. Cycle remains the only default route.
+The filter and effects work without A/B waves. Choose 1, 2, 4, 8, 16 or 32 beats.
+Cutoff spans 180 Hz to 18 kHz logarithmically. Resonance spans −3 to +9 dB
+at cutoff. **Reset Q** returns to the original +0.7 dB. The shaded band marks
+the cutoff range. The graph shows the target response at the live sample rate
+(48 kHz before unlock). Both filter parameters ease with a 30 ms time constant.
 
 Try 3:3:2 + Loop with Chorus 0–35% and Space 15–55%, hold a note, and press Play.
 Use destination From/To endpoints to narrow the movement. Drive automation is
@@ -263,7 +285,7 @@ through the shared engine. Polyphony retains the 12-held-voice limit.
 ## Session save and restore
 
 The **Session** menu saves the current instrument and the completed note loop
-as a `phosphor-session` version 1 JSON file, and can open one back. This
+as a `phosphor-session` version 3 JSON file. Version 1 and 2 sessions still open. This
 browser also writes that same document locally, about 0.4 s after edits settle
 and when the page hides, then restores it before the first paint. Restore
 stops Motion and the note loop and does not start playback.
@@ -314,7 +336,7 @@ If you redistribute a standalone export with embedded fonts or dependencies,
 include their applicable licenses and notices.
 
 
-## Preset collection review branch
+## Preset collection
 
 The Sounds shelf ships nine built-in sounds: the favourites from Charlie's
 blind listening round and the follow-up — Drawbar Organ, Astra's Open reed
@@ -325,4 +347,4 @@ line keeps its `foundation:lead-01` ID. Stars on the retired starter sounds are
 dropped on load. `starter.pack.json` stays as the reviewed foundation bank for
 tests and the contributor kit.
 
-The shelf also has role/character search, favorites and protected copies. Loading preserves your take, tempo and monitor; demos and Motion start explicitly. See [the five-minute audition](docs/preset-foundation/AUDITION.md), [foundation decision and checks](docs/preset-foundation/REVIEW.md), and [neutral contributor kit](contributor-kit/README.md). This branch has not been merged or deployed.
+The shelf also has role/character search, favorites and protected copies. Loading preserves your take, tempo and monitor; demos and Motion start explicitly. See [the five-minute audition](docs/preset-foundation/AUDITION.md), [foundation decision and checks](docs/preset-foundation/REVIEW.md), and [neutral contributor kit](contributor-kit/README.md).

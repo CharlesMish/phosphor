@@ -1,10 +1,11 @@
+import { DEFAULT_RESONANCE } from "./filter";
 import { cycleMorphSamples } from "./engine";
 import { parseSound as parseLegacySound } from "./legacy-sound";
-import { parseSessionDocument, SESSION_VERSION, type SessionDocument } from "./session-file";
+import { parseSessionDocument, SESSION_VERSION, upgradeV2Motion, type SessionDocument } from "./session-file";
 
 /** Same sound family as PR #15. v2 separates workspace and catalogue fields. */
 export const SOUND_FORMAT = "phosphor-sound";
-export const SOUND_VERSION = 2;
+export const SOUND_VERSION = 3;
 export const SOUND_ENGINE = "phosphor-periodic-1";
 export const SOUND_NORMALIZATION = "dc-remove-peak-0.9-endpoints-linear-blend";
 export const MAX_PACK_BYTES = 4_000_000;
@@ -14,7 +15,7 @@ export type SoundDocument = {
   engine: typeof SOUND_ENGINE;
   normalization: typeof SOUND_NORMALIZATION;
   cycle: Omit<SessionDocument["cycle"], "hasDrawn">;
-  voice: { attack: number; release: number; cutoff: number; trimDb: number };
+  voice: { attack: number; release: number; cutoff: number; resonance: number; trimDb: number };
   drive: Omit<SessionDocument["drive"], "hasDrawn">;
   chorus: SessionDocument["chorus"];
   space: Omit<SessionDocument["space"], "hasDrawn">;
@@ -32,12 +33,12 @@ export function exactObject(input: unknown, keys: readonly string[], label: stri
 
 /** Reuse the session validator and production interpretation, not another DSP parser. */
 export function soundToSession(sound: SoundDocument, workspace: SessionDocument): SessionDocument {
-  const { trimDb, cutoff, attack, release } = sound.voice;
+  const { trimDb, cutoff, resonance, attack, release } = sound.voice;
   return parseSessionDocument({
     ...workspace,
     version: SESSION_VERSION,
     cycle: { ...sound.cycle, hasDrawn: true },
-    envelope: { attack, release }, filter: { cutoff },
+    envelope: { attack, release }, filter: { cutoff, resonance },
     output: { ...workspace.output, trimDb },
     drive: { ...sound.drive, hasDrawn: true },
     chorus: sound.chorus,
@@ -65,7 +66,7 @@ export function soundFromSession(session: SessionDocument): SoundDocument {
   return {
     format: SOUND_FORMAT, version: SOUND_VERSION, engine: SOUND_ENGINE,
     normalization: SOUND_NORMALIZATION, cycle, drive, space, motion, chorus: s.chorus,
-    voice: { ...s.envelope, cutoff: s.filter.cutoff, trimDb: s.output.trimDb },
+    voice: { ...s.envelope, ...s.filter, trimDb: s.output.trimDb },
   };
 }
 
@@ -93,15 +94,23 @@ export function parseSound(input: unknown): SoundDocument {
     // v1 accepted a stale display cycle in morph mode. Endpoints were the audio authority.
     if (cycle.morphLive) cycle.samples = cycleMorphSamples(cycle.slotA!, cycle.slotB!, cycle.morph);
     return parseSound({
-      format: SOUND_FORMAT, version: SOUND_VERSION, engine: SOUND_ENGINE,
+      format: SOUND_FORMAT, version: 2, engine: SOUND_ENGINE,
       normalization: SOUND_NORMALIZATION, cycle, voice: { ...voice, trimDb: 0 },
       drive: legacy.drive, chorus: legacy.chorus, space: legacy.space, motion,
     });
   }
   const r = exactObject(input, ["format", "version", "engine", "normalization", "cycle", "voice", "drive", "chorus", "space", "motion"], "Sound");
+  if (r.format === SOUND_FORMAT && r.version === 2) {
+    const voice = exactObject(r.voice, ["attack", "release", "cutoff", "trimDb"], "Voice");
+    const motion = exactObject(r.motion, ["path", "mode", "beats", "routes"], "Motion");
+    return parseSound({
+      ...r, version: SOUND_VERSION, voice: { ...voice, resonance: DEFAULT_RESONANCE },
+      motion: upgradeV2Motion(motion),
+    });
+  }
   if (r.format !== SOUND_FORMAT || r.version !== SOUND_VERSION) throw new Error("Unsupported sound schema.");
   if (r.engine !== SOUND_ENGINE || r.normalization !== SOUND_NORMALIZATION) throw new Error("Unsupported engine or wave normalization.");
-  exactObject(r.voice, ["attack", "release", "cutoff", "trimDb"], "Voice");
+  exactObject(r.voice, ["attack", "release", "cutoff", "resonance", "trimDb"], "Voice");
   exactObject(r.cycle, ["samples", "preset", "slotA", "slotB", "morph", "morphLive"], "Cycle");
   exactObject(r.drive, ["curve", "preset", "amount", "safe"], "Drive");
   exactObject(r.space, ["contour", "seed", "preset", "metal", "mix", "seconds"], "Space");

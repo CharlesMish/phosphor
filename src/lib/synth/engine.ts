@@ -1,3 +1,4 @@
+import { cutoffHz, DEFAULT_RESONANCE } from "./filter";
 import {
   HARMONIC_COUNT,
   lerpConditionedWaves,
@@ -101,6 +102,7 @@ type Voice = {
   offAt?: number;
   endAt?: number;
   scheduledId?: string;
+  mixSlot?: number;
   stolenAt?: number;
 };
 
@@ -121,6 +123,7 @@ export type SynthParams = {
   volume: number;
   trimDb: number;
   cutoff: number;
+  resonance: number;
 };
 
 /** The exact sample-domain signal represented by the phase-locked A/B pair. */
@@ -135,11 +138,6 @@ export function cycleMorphSamples(
     value,
     OSCILLATOR_SAMPLE_TARGET,
   );
-}
-
-function cutoffHz(t: number): number {
-  const x = Math.min(1, Math.max(0, t));
-  return 180 * Math.pow(18000 / 180, x);
 }
 
 function volumeToGain(v: number): number {
@@ -239,6 +237,7 @@ export class SynthEngine {
     volume: 0.72,
     trimDb: 0,
     cutoff: 1,
+    resonance: DEFAULT_RESONANCE,
   };
   private spaceMix = 0.38;
   private chorusMix = 0;
@@ -267,6 +266,7 @@ export class SynthEngine {
   private rebalanceTarget = 1;
   /** Offline renders retire voices on the renderer's ticks, not oscillator ended events. */
   private offline = false;
+  private offlineSums = new Map<number, GainNode>();
   ready = false;
 
   onVoices(fn: (active: number[]) => void): () => void {
@@ -341,6 +341,9 @@ export class SynthEngine {
     }
     if (this.soundTrim && partial.trimDb !== undefined) {
       this.soundTrim.gain.setTargetAtTime(10 ** (this.params.trimDb / 20), now, 0.015);
+    }
+    if (this.filter && partial.resonance !== undefined) {
+      this.filter.Q.setTargetAtTime(this.params.resonance, now, 0.03);
     }
     if (this.filter && partial.cutoff !== undefined) {
       this.filter.frequency.setTargetAtTime(cutoffHz(this.params.cutoff), now, 0.03);
@@ -688,6 +691,37 @@ export class SynthEngine {
     this.scheduledRun = run;
   }
 
+  /**
+   * Web Audio may sum three or more inputs in different orders between
+   * renders. A one-bit difference gets amplified by the resonant filter.
+   * Sum pairs at unity gain in a stable tree for offline renders only.
+   * Allocate branches lazily, and reuse slots once release tails finish.
+   */
+  private connectScheduledEnvelope(env: GainNode, filter: BiquadFilterNode) {
+    if (!this.offline) {
+      env.connect(filter);
+      return;
+    }
+    const occupied = new Set(Array.from(this.scheduledVoices.values(), v => v.mixSlot));
+    let slot = 0;
+    while (occupied.has(slot)) slot++;
+    let source = env;
+    // At most 4096 events in a session, including note-offs.
+    for (let index = (4096 + slot) >> 1; index > 0; index >>= 1) {
+      const sum = this.offlineSums.get(index);
+      if (sum) {
+        source.connect(sum);
+        return slot;
+      }
+      const node = env.context.createGain();
+      this.offlineSums.set(index, node);
+      source.connect(node);
+      source = node;
+    }
+    source.connect(filter);
+    return slot;
+  }
+
   scheduleNote(run: number, id: string, midi: number, start: number, end: number) {
     if (run !== this.scheduledRun || !this.ctx || !this.filter || !this.wave || end <= start) return;
     const existing = this.scheduledVoices.get(id);
@@ -705,13 +739,13 @@ export class SynthEngine {
     env.gain.value = 0;
     env.gain.setValueAtTime(0, at);
     env.gain.linearRampToValueAtTime(VOICE_GAIN, at + attack);
-    env.connect(this.filter);
+    const mixSlot = this.connectScheduledEnvelope(env, this.filter);
     const morph = this.cycleMorph;
     const source = morph?.waveA && morph.waveB
       ? this.createCycleMorphSource(freq, env, morph, at, 1)
       : this.createSingleSource(freq, env, this.wave, at, 1);
     const voice: Voice = { midi, freq, source, env, releasing: false,
-      born: performance.now(), startAt: at, attack, scheduledId: id };
+      born: performance.now(), startAt: at, attack, mixSlot, scheduledId: id };
     this.scheduledVoices.set(id, voice);
     this.scheduleRelease(voice, Math.max(at, end));
     this.rebalance(this.ctx.currentTime);
@@ -808,6 +842,7 @@ export class SynthEngine {
     this.pendingSpace = this.space;
     if (this.ctx && this.ctx.state !== "closed") void this.ctx.close();
     this.ctx = null;
+    this.offlineSums.clear();
     this.filter = null;
     this.drive = null;
     this.driveInputAnalyser = null;
@@ -857,7 +892,7 @@ export class SynthEngine {
 
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.Q.value = 0.7;
+    filter.Q.value = this.params.resonance;
     filter.frequency.value = cutoffHz(this.params.cutoff);
 
     const drive = ctx.createWaveShaper();

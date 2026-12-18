@@ -2,7 +2,7 @@ import { exactObject, parseJsonFile, parseSound, type SoundDocument } from "./so
 import { auditionId, defaultMetadata, parseEntry, parsePack, type PresetEntry, type PresetMetadata, type PresetPack } from "./preset-pack";
 
 export type KeyValueStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
-export const SOUND_LIBRARY_KEY = "phosphor.sounds.v2";
+export const SOUND_LIBRARY_KEY = "phosphor.sounds.v3";
 export const LEGACY_LIBRARY_KEY = "phosphor.sounds.v1";
 export const CURRENT_SOUND_KEY = "phosphor.sound.current.v1";
 export const SOUND_LIBRARY_LIMIT = 192;
@@ -52,7 +52,9 @@ export class SoundLibrary {
     this.store = store; this.factory = factory; this.retired = new Set(retired);
     try {
       if (store && !store.getItem(SOUND_LIBRARY_KEY)) {
-        const raw = store.getItem(LEGACY_LIBRARY_KEY);
+        const previous = store.getItem("phosphor.sounds.v2");
+        if (previous) this.write(this.validateShelf(parseJsonFile(previous)));
+        const raw = previous ? null : store.getItem(LEGACY_LIBRARY_KEY);
         if (raw) {
           const rows = parseJsonFile(raw);
           if (!Array.isArray(rows) || rows.length > SOUND_LIBRARY_LIMIT) throw new Error("Invalid legacy shelf.");
@@ -68,7 +70,7 @@ export class SoundLibrary {
       this.read();
     } catch (error) {
       this.warning = `Saved library could not be read: ${(error as Error).message} Original data is retained. Back up and repair the saved data, then reload before saving.`;
-      // A failed legacy migration must not create a v2 shelf on a later edit:
+      // A failed legacy migration must not create a v3 shelf on a later edit:
       // that new key would hide the unread legacy entries on the next visit.
       this.blockedReason = this.warning;
     }

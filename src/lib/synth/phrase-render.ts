@@ -43,6 +43,8 @@ export type MotionDestinations = {
   /** Path position at this elapsed time, before route mapping. */
   position: number;
   morph: number | null;
+  cutoff: number | null;
+  resonance: number | null;
   driveAmount: number | null;
   chorusMix: number | null;
   spaceMix: number | null;
@@ -50,6 +52,8 @@ export type MotionDestinations = {
 
 type AppliedDestinations = {
   morph: number | null;
+  cutoff: number | null;
+  resonance: number | null;
   driveAmount: number | null;
   chorusMix: number | null;
   spaceMix: number | null;
@@ -140,6 +144,8 @@ export function motionDestinationsAt(session: SessionDocument, elapsed: number):
   return {
     position,
     morph: cycle,
+    cutoff: routes.cutoff.enabled ? mapMotionRoute("cutoff", routes.cutoff, position) : null,
+    resonance: routes.resonance.enabled ? mapMotionRoute("resonance", routes.resonance, position) : null,
     driveAmount: routes.driveAmount.enabled ? mapMotionRoute("driveAmount", routes.driveAmount, position) : null,
     chorusMix: routes.chorusMix.enabled ? mapMotionRoute("chorusMix", routes.chorusMix, position) : null,
     spaceMix: routes.spaceMix.enabled ? mapMotionRoute("spaceMix", routes.spaceMix, position) : null,
@@ -180,7 +186,8 @@ function prime(engine: SynthEngine, session: SessionDocument, motionStart = 0): 
     release: session.envelope.release,
     volume: session.output.volume,
     trimDb: session.output.trimDb,
-    cutoff: session.filter.cutoff,
+    cutoff: start.cutoff ?? session.filter.cutoff,
+    resonance: start.resonance ?? session.filter.resonance,
   });
   engine.setDriveState(
     session.drive.curve,
@@ -194,6 +201,8 @@ function prime(engine: SynthEngine, session: SessionDocument, motionStart = 0): 
   engine.setSpaceMix(start.spaceMix ?? session.space.mix);
   return {
     morph: start.morph,
+    cutoff: start.cutoff,
+    resonance: start.resonance,
     driveAmount: start.driveAmount,
     chorusMix: start.chorusMix,
     spaceMix: start.spaceMix,
@@ -201,8 +210,8 @@ function prime(engine: SynthEngine, session: SessionDocument, motionStart = 0): 
 }
 
 function finishGraph(engine: SynthEngine, session: SessionDocument, applied: AppliedDestinations) {
-  engine.setChorusCurve(session.chorus.curve);
-  engine.setSpace(session.space.contour, session.space.seed, session.space.metal, session.space.seconds);
+  // attachOfflineContext already installed the primed Chorus and Space.
+  // Setting Space twice would crossfade two copies of the same IR at t=0.
   const { slotA, slotB, morphLive, morph, samples } = session.cycle;
   if (applied.morph !== null && slotA && slotB) engine.setCycleMorph(slotA, slotB, applied.morph);
   else if (morphLive && slotA && slotB) engine.setCycleMorph(slotA, slotB, morph);
@@ -229,6 +238,12 @@ function applyMotion(
   if (next.morph !== null && next.morph !== applied.morph && slotA && slotB) {
     engine.setCycleMorph(slotA, slotB, next.morph);
     applied.morph = next.morph;
+  }
+  for (const key of ["cutoff", "resonance"] as const) {
+    if (next[key] !== null && next[key] !== applied[key]) {
+      engine.setParams({ [key]: next[key] });
+      applied[key] = next[key];
+    }
   }
   if (next.driveAmount !== null && next.driveAmount !== applied.driveAmount) {
     engine.setDriveState(session.drive.curve, next.driveAmount, session.drive.safe);

@@ -88,6 +88,7 @@ export class NoteLooper {
     this.origin = this.port.now() + 0.02;
     this.update({ state: 'playing', progress: 0 });
     this.startTimer();
+    return this.origin;
   }
   stop() {
     // Only a running take owns scheduled notes; an idle Stop/Clear/length change

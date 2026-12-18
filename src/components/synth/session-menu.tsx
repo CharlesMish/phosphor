@@ -1,3 +1,5 @@
+import { blueHour } from "@/lib/synth/blue-hour";
+import { factoryEntries } from "@/presets/factory";
 import { useRef, useState } from "react";
 import { stopPhraseAudition, invalidatePhraseRenders } from "@/lib/synth/phrase-export";
 import { Button } from "@/components/ui/button";
@@ -14,10 +16,12 @@ import { serializeSession, SessionFileError } from "@/lib/synth/session-file";
 const BOOT_MESSAGE = {
   migrated: "Earlier saved workspace restored. Playback stopped; the original storage is retained.",
   restored: "Saved session restored. Playback is stopped.",
-  rejected: "The saved session in this browser was unreadable and was discarded.",
+  rejected: "The saved session could not be read.",
   empty: "",
   unavailable: "This browser is not keeping a local session.",
 } as const;
+
+const strings = factoryEntries().find(e => e.id === "favorites:string-machine")?.sound;
 
 export function SessionMenu() {
   const fileRef = useRef<HTMLInputElement>(null);
@@ -59,6 +63,18 @@ export function SessionMenu() {
     }
   };
 
+  const study = () => {
+    if (!strings || !window.confirm("Open Blue Hour? This replaces your current sound and note loop. Save a file first to keep them.")) return;
+    const document = blueHour(strings);
+    document.output.volume = captureSession().output.volume;
+    applySession(document);
+    invalidatePhraseRenders();
+    stopPhraseAudition();
+    writeLocalSession();
+    setMessage("Blue Hour · String Machine. Choose Play with notes.");
+    setOpen(false);
+  };
+
   const fresh = () => {
     if (!window.confirm("Start a new session? The current sound and note loop will be replaced.")) return;
     applySession(createFactorySession());
@@ -86,6 +102,7 @@ export function SessionMenu() {
         >
           <Button variant="outline" aria-label="Save session file" onClick={download}>Save file</Button>
           <Button variant="outline" aria-label="Open session file" onClick={() => fileRef.current?.click()}>Open file</Button>
+          {strings && <Button variant="outline" onClick={study}>Blue Hour · String Machine</Button>}
           <Button variant="subtle" aria-label="New session" onClick={fresh}>New</Button>
         </div>
       ) : null}

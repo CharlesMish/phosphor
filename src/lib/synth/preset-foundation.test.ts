@@ -54,6 +54,7 @@ it('migrates PR 15 raw endpoints and tempo recommendation without re-normalizing
 });
 it('migrates both earlier workspace keys while retaining their original bytes', () => {
  const store=memory(); const old:any=createFactorySession();old.version=1;delete old.output.trimDb;
+ delete old.filter.resonance;delete old.motion.routes.cutoff;delete old.motion.routes.resonance;
  old.output.volume=.31;old.motion.bpm=83;
  const original=JSON.stringify(old);store.setItem('phosphor.session.v1',original);
  assert.equal(restoreLocalSession(store),'migrated');assert.equal(captureSession().output.trimDb,0);

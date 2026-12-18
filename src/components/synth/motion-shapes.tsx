@@ -1,3 +1,8 @@
+import { useSyncExternalStore } from "react";
+import { Play, Square } from "lucide-react";
+import { noteLooper, playTakeWithMotion } from "@/lib/synth/looper-runtime";
+import { hasPlayableMotionRoute } from "@/lib/synth/motion-routing";
+import { invalidatePhraseRenders, stopPhraseAudition } from "@/lib/synth/phrase-export";
 import { MOTION_PRESETS, generateMotionPreset, motionPathsDiffer } from "@/lib/synth/motion";
 import { useSynthStore } from "@/lib/synth/store";
 import { Button } from "@/components/ui/button";
@@ -10,6 +15,30 @@ const shapes = MOTION_PRESETS.map((preset) => {
   }).join(" ");
   return { ...preset, path, preview };
 });
+
+function PlayWithNotes() {
+  const take = useSyncExternalStore(noteLooper.subscribe, noteLooper.getSnapshot);
+  const armed = useSynthStore(s => hasPlayableMotionRoute(s.motionRoutes, Boolean(s.slotA && s.slotB)));
+  const playing = useSynthStore(s => s.motionPlaying);
+  if (!take.hasTake || take.state === "recording") return null;
+  const running = take.state === "playing";
+  const toggle = () => {
+    if (running) {
+      noteLooper.stop();
+      useSynthStore.getState().stopMotion();
+      return;
+    }
+    invalidatePhraseRenders();
+    stopPhraseAudition();
+    playTakeWithMotion();
+  };
+  return (
+    <Button disabled={!running && !armed} onClick={toggle} className="ml-auto h-10 gap-2" variant="solid">
+      {running ? <Square size={14} aria-hidden /> : <Play size={14} aria-hidden />}
+      {running ? (playing ? "Stop both" : "Stop notes") : "Play with notes"}
+    </Button>
+  );
+}
 
 export function MotionShapes() {
   const path = useSynthStore((s) => s.motionPath);
@@ -30,6 +59,7 @@ export function MotionShapes() {
           </Button>
         );
       })}
+      <PlayWithNotes />
     </div>
   );
 }

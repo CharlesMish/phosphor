@@ -5,7 +5,7 @@ export const MOTION_BPM_MIN = 40;
 export const MOTION_BPM_MAX = 240;
 export const DEFAULT_MOTION_BPM = 120;
 
-export const MOTION_BEAT_LENGTHS = [1, 2, 4, 8] as const;
+export const MOTION_BEAT_LENGTHS = [1, 2, 4, 8, 16, 32] as const;
 export type MotionBeats = (typeof MOTION_BEAT_LENGTHS)[number];
 export const DEFAULT_MOTION_BEATS: MotionBeats = 4;
 

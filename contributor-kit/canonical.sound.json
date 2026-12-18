@@ -1,6 +1,6 @@
 {
   "format": "phosphor-sound",
-  "version": 2,
+  "version": 3,
   "engine": "phosphor-periodic-1",
   "normalization": "dc-remove-peak-0.9-endpoints-linear-blend",
   "cycle": {
@@ -1831,6 +1831,16 @@
         "enabled": false,
         "inverted": false
       },
+      "cutoff": {
+        "enabled": false,
+        "from": 0.1989700043360188,
+        "to": 0.6839883926472972
+      },
+      "resonance": {
+        "enabled": false,
+        "from": 0.7,
+        "to": 5
+      },
       "driveAmount": {
         "enabled": false,
         "from": 0,
@@ -2115,6 +2125,7 @@
     "attack": 0.04,
     "release": 0.28,
     "cutoff": 1,
+    "resonance": 0.7,
     "trimDb": -3
   }
 }
