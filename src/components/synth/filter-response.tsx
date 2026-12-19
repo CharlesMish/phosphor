@@ -1,3 +1,5 @@
+import { atGesture, gestureValues } from "@/lib/synth/gesture";
+import { gestureTransport } from "@/lib/synth/gesture-runtime";
 import { useEffect, useRef, type PointerEvent } from "react";
 import { sampleLfo, type LfoIndex } from "@/lib/synth/lfo";
 import { synth } from "@/lib/synth/engine";
@@ -22,7 +24,11 @@ function LfoMarker({ hz, db, rate }: { hz: number; db: number; rate: number }) {
   useEffect(() => {
     let frame = 0;
     function tick() {
-      let semitones = 0;
+      const { gesture } = useSynthStore.getState();
+      const live = gestureTransport.getSnapshot();
+      const path = gestureTransport.draft ?? (gesture.enabled ? gesture.path : null);
+      const v = live.touch ?? (live.source && path ? atGesture(path, live.progress) : .5);
+      let semitones = gestureValues(gesture.target, v).tone / 100;
       for (const [i, lfo] of lfos.entries()) {
         if (lfo.enabled) semitones += lfo.depth * lfo.cutoff * sampleLfo(lfo.path, synth.lfoPhase(i as LfoIndex));
       }
@@ -46,6 +52,8 @@ export function FilterResponse() {
   const route = useSynthStore(s => s.motionRoutes.cutoff);
   const moving = useSynthStore(s => s.motionPlaying && (s.motionRoutes.cutoff.enabled || s.motionRoutes.resonance.enabled));
   const modulated = useSynthStore(s => s.lfos.some(l => l.enabled && l.depth && l.cutoff));
+  const perform = useSynthStore(s => (s.domain === "perform" || s.gesture.enabled) &&
+    (s.gesture.target === "cutoff" || s.gesture.target === "swell"));
   const ready = useSynthStore(s => s.audioReady);
   const rate = (ready && synth.getContext()?.sampleRate) || 48000;
   const hz = cutoffHz(cutoff);
@@ -62,6 +70,11 @@ export function FilterResponse() {
     if (!start || start.id !== e.pointerId) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - rect.left) * width / rect.width;
+    if (perform && gestureTransport.getSnapshot().recording) {
+      const span = useSynthStore.getState().gesture.target === "cutoff" ? 4 : 8/3;
+      gestureTransport.move(.5 + Math.log2(hzAt(px - start.dx) / hz) / span);
+      return;
+    }
     setParam("cutoff", cutoffFromHz(hzAt(px - start.dx)));
     const delta = (start.y - e.clientY) * height / rect.height / 3;
     const next = clampResonance(Math.round((start.db + delta) * 10) / 10);
@@ -78,7 +91,10 @@ export function FilterResponse() {
     move(e);
   }
   function end(e: PointerEvent<SVGSVGElement>) {
-    if (e.pointerId === drag.current?.id) drag.current = null;
+    if (e.pointerId === drag.current?.id) {
+      drag.current = null;
+      if (perform && gestureTransport.getSnapshot().recording) gestureTransport.release();
+    }
   }
   const a = x(cutoffHz(route.from));
   const b = x(cutoffHz(route.to));
@@ -111,7 +127,7 @@ export function FilterResponse() {
         <path d={`M${x(hz)} 0V84`} stroke="var(--ph-active)" strokeDasharray="2 3" />
         <circle cx={x(hz)} cy={y(db)} r="9" fill="var(--ph-active)" opacity=".22" />
         <circle cx={x(hz)} cy={y(db)} r="4" fill="var(--ph-trace-primary)" stroke="var(--ph-plot)" />
-        {modulated && <LfoMarker hz={hz} db={db} rate={rate} />}
+        {(modulated || perform) && <LfoMarker hz={hz} db={db} rate={rate} />}
         <g fontSize="10" className="font-mono" fill="var(--ph-text-muted)">
           <text x="5" y="99">100</text><text x={x(1000)} y="99" textAnchor="middle">1k</text>
           <text x={x(10000)} y="99" textAnchor="middle">10k</text><text x="227" y="99" textAnchor="end">Hz</text>

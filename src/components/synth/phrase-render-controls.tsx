@@ -15,7 +15,7 @@ import { captureSession } from "@/lib/synth/session-apply";
 import { useSynthStore } from "@/lib/synth/store";
 
 const POLICY =
-  "Render from start: time zero is beat 1, leading rests stay, and there is no count-in. Motion restarts with the notes. Audition plays that 48 kHz render. Ordinary Play keeps its own loop and is not synced to this clock.";
+  "Render from start: time zero is beat 1, leading rests stay, and there is no count-in. Motion and the enabled gesture start with the notes. Audition plays that 48 kHz render. Ordinary Play keeps its own loop and is not synced to this clock.";
 
 export function PhraseRenderControls({ hasTake }: { hasTake: boolean }) {
   const [busy, setBusy] = useState(false);

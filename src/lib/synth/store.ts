@@ -1,3 +1,4 @@
+import { emptyGesture, type Gesture } from "./gesture";
 import { defaultLfos, type Lfos, type Lfo, type LfoIndex } from "./lfo";
 import { clampResonance, DEFAULT_RESONANCE } from "./filter";
 import { create } from "zustand";
@@ -76,7 +77,7 @@ import {
 export type { WavePreset, SpacePreset, DrivePreset, ChorusPreset };
 
 type LfoEdit = { index: LfoIndex; path: number[] };
-export type EditorDomain = "cycle" | "motion" | "lfo" | "drive" | "chorus" | "space";
+export type EditorDomain = "cycle" | "motion" | "lfo" | "perform" | "drive" | "chorus" | "space";
 
 const HISTORY_LIMIT = 32;
 export const INITIAL_SPACE_MIX = 0.38;
@@ -116,6 +117,7 @@ type SynthState = {
   slotB: number[] | null;
   morph: number;
   morphLive: boolean;
+  gesture: Gesture;
   lfos: Lfos;
   motionPath: number[];
   motionPlaying: boolean;
@@ -126,6 +128,9 @@ type SynthState = {
   motionBeats: MotionBeats;
   motionMode: MotionMode;
   motionRoutes: MotionRoutes;
+  gesturePast: Gesture[];
+  gestureFuture: Gesture[];
+  editGesture: (patch: Partial<Gesture>) => void;
   lfoPast: LfoEdit[];
   lfoFuture: LfoEdit[];
   setLfo: (index: LfoIndex, update: Partial<Lfo>) => void;
@@ -192,6 +197,7 @@ export type SavedSessionPatch = {
   spaceMix: number;
   spaceSeconds: number;
   spaceHasDrawn: boolean;
+  gesture: Gesture;
   lfos: Lfos;
   motionPath: number[];
   motionBpm: number;
@@ -421,6 +427,15 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
   slotB: null,
   morph: 0,
   morphLive: false,
+  gesture: emptyGesture(),
+  gesturePast: [],
+  gestureFuture: [],
+  editGesture: (patch) => {
+    const { gesture, gesturePast } = get();
+    const next = { ...gesture, ...patch };
+    if (next.path === null) next.enabled = false;
+    set({ gesture: next, gesturePast: [...gesturePast.slice(1 - HISTORY_LIMIT), gesture], gestureFuture: [] });
+  },
   lfos: defaultLfos(),
   lfoPast: [],
   lfoFuture: [],
@@ -905,6 +920,12 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
   },
 
   undo: () => {
+    if (get().domain === "perform") {
+      const { gesture, gesturePast, gestureFuture } = get();
+      const previous = gesturePast.at(-1);
+      if (previous) set({ gesture: previous, gesturePast: gesturePast.slice(0, -1), gestureFuture: [...gestureFuture, gesture] });
+      return;
+    }
     if (get().domain === "lfo") {
       const { lfos, lfoPast, lfoFuture } = get();
       const edit = lfoPast.at(-1);
@@ -1015,6 +1036,12 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
     synth.setWaveform(prev, true);
   },
   redo: () => {
+    if (get().domain === "perform") {
+      const { gesture, gestureFuture, gesturePast } = get();
+      const previous = gestureFuture.at(-1);
+      if (previous) set({ gesture: previous, gestureFuture: gestureFuture.slice(0, -1), gesturePast: [...gesturePast, gesture] });
+      return;
+    }
     if (get().domain === "lfo") {
       const { lfos, lfoFuture, lfoPast } = get();
       const edit = lfoFuture.at(-1);
@@ -1136,7 +1163,10 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
     const next = Math.min(3, Math.max(-2, octave));
     set({ octave: next });
   },
-  setActiveNotes: (notes) => set({ activeNotes: notes }),
+  setActiveNotes: (notes) => {
+    const current = get().activeNotes;
+    if (current.length !== notes.length || current.some((midi, i) => midi !== notes[i])) set({ activeNotes: notes });
+  },
   setAudioReady: (ready) => set({ audioReady: ready }),
   markDrawn: () => set({ hasDrawn: true }),
   markSpaceDrawn: () => set({ spaceHasDrawn: true }),
@@ -1177,6 +1207,9 @@ export const useSynthStore = create<SynthState & SynthActions>((set, get) => {
       spaceSeconds: patch.spaceSeconds,
       spaceHasDrawn: patch.spaceHasDrawn,
       spaceView: buildSpaceView(patch.spaceContour, patch.spaceSeed),
+      gesture: patch.gesture,
+      gesturePast: [],
+      gestureFuture: [],
       lfos: patch.lfos,
       lfoPast: [],
       lfoFuture: [],

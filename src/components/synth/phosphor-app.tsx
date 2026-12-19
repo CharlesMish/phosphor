@@ -1,3 +1,5 @@
+import { PerformanceEditor } from "./performance-editor";
+import { gestureTransport } from "@/lib/synth/gesture-runtime";
 import { LfoEditor } from "./lfo-editor";
 import { useEffect } from "react";
 import { synth } from "@/lib/synth/engine";
@@ -106,13 +108,14 @@ export function PhosphorApp() {
 
       if ((e.metaKey || e.ctrlKey) && e.code === "KeyZ") {
         e.preventDefault();
+        if (gestureTransport.getSnapshot().recording) return;
         if (e.shiftKey) useSynthStore.getState().redo();
         else useSynthStore.getState().undo();
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.code === "KeyY") {
         e.preventDefault();
-        useSynthStore.getState().redo();
+        if (!gestureTransport.getSnapshot().recording) useSynthStore.getState().redo();
         return;
       }
 
@@ -184,6 +187,7 @@ export function PhosphorApp() {
   return (
     <div
       data-phosphor-treatment={treatment}
+      data-performing={domain === "perform"}
       className="phosphor-app bg-bg text-fg"
       tabIndex={0}
       onPointerDown={() => synth.unlock()}
@@ -196,7 +200,7 @@ export function PhosphorApp() {
 
         <div className="phosphor-workspace">
           <section className="phosphor-drawing" aria-label="Sound editor">
-            {domain === "lfo" ? <LfoEditor /> : (
+            {domain === "perform" ? <PerformanceEditor /> : domain === "lfo" ? <LfoEditor /> : (
               <>
                 {domain === "motion" ? <MotionEditor /> : <WaveformEditor />}
                 <div className="phosphor-editor-tools">
@@ -213,7 +217,7 @@ export function PhosphorApp() {
           <aside className="phosphor-output" aria-label="Output and sound settings">
             <Oscilloscope />
             <SideParams />
-            <EffectsSummary />
+            {domain !== "perform" && <EffectsSummary />}
           </aside>
         </div>
 

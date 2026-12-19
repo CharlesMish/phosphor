@@ -1,3 +1,4 @@
+import { emptyGesture } from "./gesture";
 import { defaultLfos } from "./lfo";
 import { DEFAULT_RESONANCE } from "./filter";
 import { cycleMorphSamples } from "./engine";
@@ -54,7 +55,7 @@ export function soundToSession(sound: SoundDocument, workspace: SessionDocument)
 const validationWorkspace = {
   format: "phosphor-session", version: SESSION_VERSION, domain: "cycle",
   output: { volume: 0.72, octave: 0, trimDb: 0 },
-  motion: { bpm: 120 }, noteLoop: { bars: 1, events: [] },
+  gesture: emptyGesture(), motion: { bpm: 120 }, noteLoop: { bars: 1, events: [] },
 } as unknown as SessionDocument;
 
 export function soundFromSession(session: SessionDocument): SoundDocument {

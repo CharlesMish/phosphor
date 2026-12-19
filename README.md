@@ -8,6 +8,7 @@ Phosphor is a browser instrument built around directly manipulating DSP structur
 
 - **CYCLE** — draw one oscillator period; the drawing becomes a Web Audio `PeriodicWave`.
 - **A/B Morph** — capture two cycles and continuously interpolate between them while notes are held.
+- **PERFORM** — record a gesture over a note or chord loop, edit it and play it back with the music.
 - **MOTION** — draw a shared path for the filter, A/B morph and effects.
 - **LFO** — draw two independent repeating curves for cutoff, pitch, tremolo and pan.
 - **Low-pass** — move the dot horizontally for cutoff and vertically for resonance.
@@ -168,6 +169,46 @@ node scripts/export-standalone.mjs
 Open `dist/phosphor.html` directly in a browser. The export command fetches the
 existing Google Fonts assets once; the exported instrument needs no network.
 
+## Shore Lights · Perform
+
+Open **Session → Shore Lights · Performance** and press **Play performance**.
+The copper line is one hand's part. The pale notes behind it show the eight
+bars of String Machine. Listen for the high G in bar five. Try **Bypass** there,
+then turn the line back on and switch **Swell** to **Pan**. The same phrasing
+now moves across the room.
+The sound and the notes stay in place.
+
+- **Play.** Pick Note loop or Chord loop. Add a chord first to enable the
+  second choice. Play performance starts the backing, enabled LFOs, gesture
+  and routed Motion together. Moving the strip by hand temporarily takes over.
+  Lift to return to the current playhead. For a latched wheel use **Release**.
+- **Record gesture.** Start a fresh pass over the existing backing and move
+  the strip. While recording Cutoff or Swell you can also drag the low-pass
+  dot horizontally. Lift to hold a value. At the end the take loops. **Keep
+  pass** fills the remaining time with the last value. Stop or Escape discards
+  a partial pass. A pass without movement keeps the previous curve.
+- **Record both.** Choose an empty Note loop and set its length below the keys.
+  Press Record both, play and move the strip. Recording starts immediately.
+  Wait for the entire window to finish. Stop during capture discards this take.
+- **Edit.** Draw across the graph, or focus it and use the arrow keys.
+  Smooth rounds the corners, Expand deepens the movement around its mean,
+  and Reverse turns time around. Each gesture edit has undo and redo.
+  Choose Cutoff, Level, Pan or Swell. Swell opens the filter and raises the
+  level together. Bypass keeps the drawing.
+- **Keep.** Use Session → Save file to carry the gesture and note loop to
+  another machine. The chord list stays in this browser. For audio use Export
+  WAV under the backing you played. The gesture stretches to one pass of either
+  backing. The same gesture follows you when you change sounds.
+
+**Connect MIDI** by the keys requests access to one input in a browser with
+Web MIDI. Choose a port and keep this tab in focus. Keys, sustain (CC64) and
+the mod wheel (CC1 in Perform) are supported. Notes use the instrument's
+existing fixed dynamics. There is no MIDI output or device setup to save.
+The on-screen keys, computer keyboard and strip work without MIDI access.
+
+Use `VITE_PHOSPHOR_STUDY=shore-lights npm run build` to open the study
+in an empty workspace. Returning players keep their saved session.
+
 ## The Last Ferry · Twin LFOs
 
 Save your current session, then choose **Session → The Last Ferry · Twin LFOs**.
@@ -279,7 +320,7 @@ for the original validation scopes and unverified observations.
 ## Note loop v1
 
 The keyboard's **Note loop** strip records one unquantized performance from the
-onscreen piano (including focused-key Enter/Space) and QWERTY keys. Choose **1, 2,
+onscreen piano (including focused-key Enter/Space), QWERTY keys or a connected MIDI input. Choose **1, 2,
 4, 8 or 16 bars**, then Record. **Transpose −/+** moves every note of a
 completed take by a semitone (up to two octaves either way), keeping its rhythm;
 saves and renders use the moved notes, and Reset returns it to where it was
@@ -313,8 +354,8 @@ through the shared engine. Polyphony retains the 12-held-voice limit.
 
 ## Session save and restore
 
-The **Session** menu saves the current instrument and the completed note loop
-as a `phosphor-session` version 4 JSON file. Versions 1–3 still open with both LFOs off. This
+The **Session** menu saves the current instrument, gesture and completed note loop
+as a `phosphor-session` version 5 JSON file. Versions 1–4 open with no gesture. Versions 1–3 still open with both LFOs off. This
 browser also writes that same document locally, about 0.4 s after edits settle
 and when the page hides, then restores it before the first paint. Restore
 stops Motion and the note loop and does not start playback.
@@ -322,7 +363,7 @@ stops Motion and the note loop and does not start playback.
 A session stores the cycle, A/B and the morph, drawn Drive, Chorus, and Space
 shapes, both LFOs, envelope, filter, volume, octave, and Motion's path, mode, tempo,
 length, destinations, and ranges, plus the note-loop bar length and completed
-note events. It does not store undo history, playheads, held keys, the visual
+note events. It also keeps the gesture drawing, destination and bypass state. It does not store undo history, playheads, held keys, the visual
 treatment, or a recording that is still in progress. A file that is malformed
 or an unsupported version is refused, and the session you were in stays as it
 was. Details and the tail and sampling rules for export are in
@@ -330,7 +371,7 @@ was. Details and the tail and sampling rules for export are in
 
 ## Render from start
 
-**Audition from start** and **Export WAV** render the saved notes and Motion
+**Audition from start** and **Export WAV** render the saved notes, Motion and enabled gesture
 from beat 1 through the production synth, then keep one phrase plus the release
 and Space tail. Leading rests stay. There is no count-in. The WAV is 32-bit
 float stereo at 48 kHz, and audition plays that same buffer. Ordinary Play is

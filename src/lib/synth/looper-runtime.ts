@@ -1,3 +1,4 @@
+import { gestureTransport } from "./gesture-runtime";
 import { hasPlayableMotionRoute } from './motion-routing';
 import { synth } from './engine';
 import { PerformanceInput } from './performance';
@@ -15,13 +16,14 @@ export const noteLooper = new NoteLooper({
   unlock: () => synth.unlock(),
   now: () => synth.getContext()?.currentTime ?? 0,
   running: () => synth.getContext()?.state === 'running',
-  beginRun: (run, origin) => {
+  beginRun: (run, origin, seconds) => {
     synth.beginScheduledRun(run);
     synth.restartLfos(origin);
+    gestureTransport.start("notes", origin, seconds);
   },
   schedule: (run, id, midi, start, end) => synth.scheduleNote(run, id, midi, start, end),
-  cancel: () => synth.cancelScheduledNotes(),
-  refresh: () => synth.refreshScheduledVoices(),
+  cancel: () => { gestureTransport.stop("notes"); synth.cancelScheduledNotes(); },
+  refresh: () => { synth.refreshScheduledVoices(); gestureTransport.tick("notes"); },
   interval: (fn, ms) => window.setInterval(fn, ms),
   clearInterval: timer => window.clearInterval(timer as number),
 }, performanceInput, useSynthStore.getState().motionBpm);
@@ -59,6 +61,7 @@ export function onPanic(fn: () => void) {
   return () => { panicHandlers.delete(fn); };
 }
 export function panicPerformance() {
+  gestureTransport.stop();
   panicHandlers.forEach((fn) => fn());
   noteLooper.stop();
   useSynthStore.getState().stopMotion();

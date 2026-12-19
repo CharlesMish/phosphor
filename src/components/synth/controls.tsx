@@ -1,3 +1,4 @@
+import { MidiIn } from "./midi";
 import { useSyncExternalStore } from "react";
 import {
   Dices,
@@ -596,7 +597,7 @@ export function HeaderBar() {
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h1 className="phosphor-wordmark text-xl text-fg">Phosphor</h1>
         <p className="font-mono text-xs uppercase tracking-wider text-muted">
-          Draw the {domain === "lfo" ? "LFOs" : domain}
+          {domain === "perform" ? "Performance" : "Draw the " + (domain === "lfo" ? "LFOs" : domain)}
         </p>
       </div>
       <div className="flex max-w-full flex-wrap items-center gap-3">
@@ -634,6 +635,7 @@ export function KeyboardControls() {
         <Segmented label="Computer keys" value={layout} onChange={setKeyLayout}
           options={(Object.keys(KEY_LAYOUTS) as KeyLayoutId[]).map((id) => ({ value: id, label: KEY_LAYOUTS[id].name }))} />
       </div>
+      <MidiIn />
       <p className="hidden font-mono text-xs text-muted lg:block">{KEY_LAYOUTS[layout].hint}</p>
       <label className="flex w-44 max-w-full items-center gap-2">
         <span className="font-mono text-xs text-muted">Volume</span>

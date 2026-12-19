@@ -16,14 +16,15 @@ The `lfos` array contains exactly two objects. Each holds `enabled`, `sync` and 
 
 ## Compatibility
 
+- Sessions through v4 open with no gesture. The v5 performance gesture belongs to the workspace and is excluded from sounds and packs.
 - Sounds and sessions from versions 1–3 open with both LFOs disabled.
 
 - Version 2 sounds and sessions import with +0.7 dB resonance and the filter routes disabled.
 
 - PR #15 `phosphor-sound` v1 imports via the preserved legacy validator plus strict unsupported-field checks. Raw A/B endpoints remain untouched; a stale v1 display blend is recomputed from them. Legacy `voice.volume` is a workspace monitor value and is not adopted on sound load. Legacy BPM becomes a metadata recommendation. Startup restoration of the old current-sound key restores those workspace settings deliberately.
-- PR #17 `phosphor-session` v1 imports as session v4 with `output.trimDb = 0`. Full Session/Open is intentionally different from Sounds/Import: it restores the whole workspace. Sounds/Import extracts only the sound, retaining a tempo recommendation in metadata.
-- New storage uses `phosphor.session.v4` and `phosphor.sounds.v4`. The v1–v3 keys and `phosphor.sound.current.v1` are read-only migration sources. Originals are not removed. Unsupported saved library data blocks writes rather than being silently rewritten away; export/back up the old data before repair.
-- Exports write current versions only. Older builds cannot open v4 files. Keep the original legacy files when exchanging with those branches. PR #16 WAV files are audio deliverables, not a preset interchange format; its separate seamless-loop algorithm is not installed here.
+- PR #17 `phosphor-session` v1 imports as session v5 with `output.trimDb = 0`. Full Session/Open is intentionally different from Sounds/Import: it restores the whole workspace. Sounds/Import extracts only the sound, retaining a tempo recommendation in metadata.
+- New storage uses `phosphor.session.v5` and `phosphor.sounds.v4`. The v1–v4 session keys, v1–v3 sound keys and `phosphor.sound.current.v1` are read-only migration sources. Originals are not removed. Unsupported saved library data blocks writes rather than being silently rewritten away; export/back up the old data before repair.
+- Exports write current versions only. Round B can read v4 sounds but cannot read v5 sessions. Keep the original legacy files when exchanging with those branches. PR #16 WAV files are audio deliverables, not a preset interchange format; its separate seamless-loop algorithm is not installed here.
 
 ## Demo data and render limitations
 

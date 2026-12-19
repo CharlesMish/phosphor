@@ -2,6 +2,7 @@ import { useSynthStore, type EditorDomain } from "@/lib/synth/store";
 import { cn } from "@/lib/utils";
 
 const EDITORS: Array<{ domain: EditorDomain; label: string }> = [
+  { domain: "perform", label: "Perform" },
   { domain: "cycle", label: "Cycle" },
   { domain: "motion", label: "Motion" },
   { domain: "lfo", label: "LFO" },

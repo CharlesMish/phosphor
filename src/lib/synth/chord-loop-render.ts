@@ -119,7 +119,7 @@ export async function renderChordLoop(
     const frames = Math.ceil((plan.bodySeconds + tail) * sampleRate);
     const notes = chordLoopNotes(session, request, plan.times, 0);
     const result = await renderNotes(session, notes,
-      { bodySeconds: plan.bodySeconds, tailSeconds: tail, seconds: frames / sampleRate, frames, sampleRate }, options, 0);
+      { bodySeconds: plan.bodySeconds, tailSeconds: tail, seconds: frames / sampleRate, frames, sampleRate }, options, 0, plan.loopSeconds);
     return { ...result, plan, ending: "take", leadSeconds: 0 };
   }
 
@@ -134,7 +134,7 @@ export async function renderChordLoop(
   const frames = leadFrames + bodyFrames + fade;
   const notes = chordLoopNotes(session, request, plan.times, leadExact);
   const full = await renderNotes(session, notes,
-    { bodySeconds: frames / sampleRate, tailSeconds: 0, seconds: frames / sampleRate, frames, sampleRate }, options, leadExact);
+    { bodySeconds: frames / sampleRate, tailSeconds: 0, seconds: frames / sampleRate, frames, sampleRate }, options, leadExact, plan.loopSeconds);
   const channels: [Float32Array, Float32Array] = [
     full.channels[0].slice(leadFrames, leadFrames + bodyFrames),
     full.channels[1].slice(leadFrames, leadFrames + bodyFrames),

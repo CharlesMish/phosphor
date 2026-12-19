@@ -67,7 +67,7 @@ it("saves only valid pairs and rejects unexpected fields in new and old formats"
 
 it("migrates v3 Blue Hour and its shelf with both channels off, retaining the originals", () => {
   const blue = blueHour(entry.sound);
-  const { lfos: _pair, ...old } = blue;
+  const { lfos: _pair, gesture: _gesture, ...old } = blue;
   const { lfos: _routes, ...patch } = soundFromSession(blue);
   const session = JSON.stringify({ ...old, version: 3 });
   const shelf = JSON.stringify({ entries: [{ editable: true, entry: {
@@ -84,7 +84,7 @@ it("migrates v3 Blue Hour and its shelf with both channels off, retaining the or
     assert.equal(library.warning, "");
     assert.deepEqual(library.list()[0].entry.sound.lfos, defaultLfos());
     assert.deepEqual(JSON.parse(map.get(SOUND_LIBRARY_KEY)!).favorites, ["local:blue"]);
-    assert.equal(JSON.parse(map.get(SESSION_STORAGE_KEY)!).version, 4);
+    assert.equal(JSON.parse(map.get(SESSION_STORAGE_KEY)!).version, 5);
     assert.equal(map.get("phosphor.session.v3"), session);
     assert.equal(map.get("phosphor.sounds.v3"), shelf);
   } finally { applySession(createFactorySession()); }

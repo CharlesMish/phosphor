@@ -1,6 +1,6 @@
 # Session files and phrase rendering
 
-Phosphor keeps one session document, `phosphor-session` version 4. Saving, the
+Phosphor keeps one session document, `phosphor-session` version 5. Saving, the
 browser's local copy, and phrase rendering all read that document. It is a
 snapshot of the instrument store plus the completed note loop. It is not a
 second synthesizer and it is not a recording of live playback.
@@ -18,16 +18,21 @@ second synthesizer and it is not a recording of live playback.
   range. Reversed ranges are stored as written.
 - Two LFO drawings and their switches, rates, sync modes, initial phases,
   directions, depths and signed amounts for all four destinations.
+- One performance gesture with a destination, an enabled flag and either
+  2,048 normalized values or an empty drawing. An empty gesture is disabled.
 - The note loop's bar length and the completed note events, in beats.
 
-The open editor (Cycle, Motion, LFO, Drive, Chorus, or Space) is stored so the same
+The open editor (Perform, Cycle, Motion, LFO, Drive, Chorus, or Space) is stored so the same
 panel is showing after a reload.
 
 ## What a session does not store
 
 - Undo and redo history.
 - Whether Motion or the note loop is playing, and where the playhead is.
-- Keys that are held, or the audio context.
+- Keys that are held, a MIDI input selection or the audio context.
+- The chord list, which has its own browser storage key `phosphor.chordLoop.v1`.
+- A live strip override or a gesture in progress. Until a pass is kept or
+  completed the last saved curve remains in the document.
 - The presentation treatment.
 - Space's display curve. It is rebuilt from the contour and seed.
 - A recording that has not finished. Record clears the previous take in memory
@@ -38,7 +43,8 @@ panel is showing after a reload.
   Reloading during a recording restores the last completed session, not the
   notes captured so far.
 
-Local storage uses `phosphor.session.v4`. Versions 1–3 open with both LFOs off.
+Local storage uses `phosphor.session.v5`. Versions 1–4 open with no gesture.
+Gesture data stays in the workspace when importing a v4 sound. Versions 1–3 open with both LFOs off.
 Imports from v1 and v2 restore the
 original +0.7 dB resonance with both filter routes off. The older browser
 keys remain intact. A file that fails validation
@@ -49,6 +55,24 @@ scheduled notes, and does not start playback.
 
 Values outside the controls' ranges are rejected rather than clamped. Unknown
 fields and unsupported versions are rejected for the same reason.
+
+## Performance timing
+
+The strip stamps movement against the audio clock. The graph covers one pass
+of the note loop or one whole chord progression. The underlying pitches and
+beat positions are independent. Lifting holds the last value while recording.
+Outside recording, releasing a live override resumes at the current phase.
+
+Playback uses looping Web Audio buffers on filter detune, gain and pan with
+32 Hz control smoothing. Cutoff covers two octaves either side of the base.
+Level spans 4% to 100%, and Pan spans −0.9 to +0.9. Swell combines a
+±16-semitone filter offset with 22% to 100% gain. Motion and LFO settings
+remain separate. With no gesture or live input the engine can skip these nodes.
+
+A phrase WAV or a chord Take holds the last gesture point through the
+release. Chord Loop exports align the drawing to the first downbeat after
+pre-roll, including repeated progressions. The enabled drawing is rendered
+even with the Perform panel closed. A temporary override stays out of the file.
 
 ## Render from start
 

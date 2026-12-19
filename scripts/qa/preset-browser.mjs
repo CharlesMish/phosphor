@@ -1,3 +1,4 @@
+import { checkGestures } from "./gesture-checks.mjs";
 import { checkLfos } from "./lfo-checks.mjs";
 import { checkFilter } from "./filter-checks.mjs";
 import { spawn } from 'node:child_process';
@@ -133,6 +134,7 @@ try {
  check('390px shelf stays in viewport',await page.locator('#sound-shelf').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&el.scrollWidth<=el.clientWidth;}));
  await checkFilter(page, check);
  await checkLfos(page, check);
+ await checkGestures(page, check);
  preview=spawn(process.execPath,['node_modules/vite/bin/vite.js','preview','--host','127.0.0.1','--port','8094'],{stdio:'ignore'});
  for(let n=0;n<80;n++){try{if((await fetch('http://127.0.0.1:8094/phosphor/')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
  const production=await context.newPage();production.on('pageerror',e=>errors.push(e.message));

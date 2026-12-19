@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { chordLoop } from "@/lib/synth/chord-loop-runtime";
+import { gestureTransport } from "@/lib/synth/gesture-runtime";
 import {
   CHORD_LENGTHS,
   EXPORT_TIMES,
@@ -40,6 +41,7 @@ function download(bytes: Uint8Array, name: string) {
 /** Quire / Lost Registers style chord loop: capture, re-voice, transpose, export. */
 export function ChordLoopControls() {
   const snap = useSyncExternalStore(chordLoop.subscribe, chordLoop.getSnapshot);
+  const writing = useSyncExternalStore(gestureTransport.subscribe, () => gestureTransport.getSnapshot().recording);
   const bpm = useSynthStore((s) => s.motionBpm);
   // Everything the export plan depends on, so playback progress does not recapture the session.
   const planKey = useSynthStore((s) => JSON.stringify([s.motionBpm, s.motionMode, s.motionBeats, s.motionRoutes, s.lfos.map(({ path, ...settings }) => settings), Boolean(s.slotA && s.slotB), s.attack, s.release, s.spaceMix, s.spaceSeconds]));
@@ -231,8 +233,8 @@ export function ChordLoopControls() {
             onChange={(e) => chordLoop.setExport(Number(e.currentTarget.value) as ExportTimes, doc.ending)}>
             {EXPORT_TIMES.map((t) => <option key={t} value={t}>{t === 1 ? "Once through" : `${t}× through`}</option>)}
           </select>
-          <Button variant="outline" aria-label="Audition chord loop render" disabled={busy || !plan?.ok} onClick={() => render("audition")}>Audition</Button>
-          <Button variant="outline" aria-label="Export chord loop WAV" disabled={busy || !plan?.ok} onClick={() => render("export")}>Export WAV</Button>
+          <Button variant="outline" aria-label="Audition chord loop render" disabled={busy || writing || !plan?.ok} onClick={() => render("audition")}>Audition</Button>
+          <Button variant="outline" aria-label="Export chord loop WAV" disabled={busy || writing || !plan?.ok} onClick={() => render("export")}>Export WAV</Button>
           {busy && <Button variant="subtle" aria-label="Cancel chord loop render" onClick={cancel}>Cancel</Button>}
           {busy && <progress className="h-1 w-20 accent-active" aria-label="Chord loop render progress" max={1} value={progress} />}
           <span className="font-mono text-[11px] text-muted">

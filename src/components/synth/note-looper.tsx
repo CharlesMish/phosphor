@@ -1,3 +1,4 @@
+import { gestureTransport } from '@/lib/synth/gesture-runtime';
 import { useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
 import { noteLooper } from '@/lib/synth/looper-runtime';
@@ -8,6 +9,7 @@ import { PhraseRenderControls } from './phrase-render-controls';
 
 export function NoteLooperControls() {
   const state = useSyncExternalStore(noteLooper.subscribe, noteLooper.getSnapshot);
+  const writing = useSyncExternalStore(gestureTransport.subscribe, () => gestureTransport.getSnapshot().recording);
   const bpm = useSynthStore(s => s.motionBpm);
   const setBpm = useSynthStore(s => s.setMotionBpm);
   const running = state.state === 'playing' || state.state === 'recording';
@@ -22,16 +24,16 @@ export function NoteLooperControls() {
           type="number" min={MOTION_BPM_MIN} max={MOTION_BPM_MAX} step={1} value={bpm}
           onChange={e => { if (Number.isFinite(e.currentTarget.valueAsNumber)) setBpm(e.currentTarget.valueAsNumber); }} />
       </label>
-      <select className={field} aria-label="Note loop length" value={state.bars}
+      <select className={field} aria-label="Note loop length" disabled={writing} value={state.bars}
         title="Changing length clears the take."
         onChange={e => noteLooper.setBars(Number(e.currentTarget.value) as LoopBars)}>
         {LOOP_BARS.map(bars => <option key={bars} value={bars}>{bars} {bars === 1 ? 'bar' : 'bars'}</option>)}
       </select>
-      <Button variant={state.state === 'recording' ? 'solid' : 'outline'} aria-label="Record note loop"
+      <Button variant={state.state === 'recording' ? 'solid' : 'outline'} aria-label="Record note loop" disabled={writing}
         aria-pressed={state.state === 'recording'} onClick={() => noteLooper.record()}>Record</Button>
       <Button aria-label={running ? 'Stop note loop' : 'Play note loop'} disabled={!running && !state.hasTake}
         onClick={() => running ? noteLooper.stop() : noteLooper.play()}>{running ? 'Stop' : 'Play'}</Button>
-      <Button variant="subtle" disabled={!running && !state.hasTake}
+      <Button variant="subtle" disabled={writing || (!running && !state.hasTake)}
         aria-label="Clear note loop" onClick={() => noteLooper.clear()}>Clear</Button>
       <div role="group" aria-label="Transpose note loop take" className="flex items-center gap-1 font-mono text-xs text-faint"
         title="Moves every recorded note, keeping the rhythm">
@@ -48,7 +50,7 @@ export function NoteLooperControls() {
         {state.state === 'empty' ? '4/4 · Ready' : state.state === 'recording' ? 'Recording' : state.state === 'playing' ? 'Looping' : 'Stopped'}
       </span>
       <progress className="h-1 w-20 accent-active" aria-label="Note loop progress" max={1} value={state.progress} />
-      <PhraseRenderControls hasTake={state.hasTake && state.state !== 'recording'} />
+      <PhraseRenderControls hasTake={!writing && state.hasTake && state.state !== 'recording'} />
     </div>
   );
 }

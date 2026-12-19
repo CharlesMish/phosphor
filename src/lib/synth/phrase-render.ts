@@ -293,6 +293,7 @@ export async function renderNotes(
   plan: PhrasePlan,
   options: PhraseRenderOptions = {},
   motionStart = 0,
+  gestureSeconds = plan.bodySeconds,
 ): Promise<PhraseRender> {
   session = parseSessionDocument(session);
   const sampleRate = plan.sampleRate;
@@ -320,6 +321,7 @@ export async function renderNotes(
     if (options.signal?.aborted) throw new DOMException("The render was cancelled.", "AbortError");
     const applied = prime(engine, session, motionStart);
     engine.attachOfflineContext(ctx);
+    engine.playGesture(session.gesture, motionStart, gestureSeconds, plan.tailSeconds ? plan.bodySeconds : undefined);
     finishGraph(engine, session, applied);
     engine.beginScheduledRun(1);
     scheduleDue(0);

@@ -1,3 +1,4 @@
+import { emptyGesture, GESTURE_SIZE, GESTURE_TARGETS, type Gesture } from "./gesture";
 import { defaultLfos, LFO_BEATS, LFO_SIZE, type Lfo, type Lfos } from "./lfo";
 import { CHORUS_SIZE, type ChorusPreset } from "./chorus";
 import { DRIVE_SAFE_MAX_AMOUNT, DRIVE_SIZE, type DrivePreset } from "./drive";
@@ -23,11 +24,11 @@ import {
 import { WAVE_SIZE, type WavePreset } from "./waveform";
 
 export const SESSION_FORMAT = "phosphor-session";
-export const SESSION_VERSION = 4;
-export const SESSION_STORAGE_KEY = "phosphor.session.v4";
+export const SESSION_VERSION = 5;
+export const SESSION_STORAGE_KEY = "phosphor.session.v5";
 export const SESSION_EVENT_LIMIT = 4096;
 
-const DOMAINS = ["cycle", "motion", "lfo", "drive", "chorus", "space"] as const;
+const DOMAINS = ["cycle", "motion", "lfo", "perform", "drive", "chorus", "space"] as const;
 const WAVE_PRESETS = ["sine", "triangle", "saw", "square", "wild", "custom"] as const;
 const DRIVE_PRESETS = ["identity", "soft", "hard", "asym", "custom"] as const;
 const CHORUS_PRESETS = ["sine", "triangle", "rise", "wild", "custom"] as const;
@@ -73,6 +74,7 @@ export type SessionDocument = {
     seconds: number;
     hasDrawn: boolean;
   };
+  gesture: Gesture;
   lfos: Lfos;
   motion: {
     path: number[];
@@ -272,10 +274,14 @@ export function parseSessionDocument(input: unknown): SessionDocument {
   }
   if (root.format === SESSION_FORMAT && root.version === 3) {
     if (Object.hasOwn(root, "lfos") || root.domain === "lfo") fail("Unexpected LFO data in old session.");
-    root = { ...root, version: SESSION_VERSION, lfos: defaultLfos() };
+    root = { ...root, version: 4, lfos: defaultLfos() };
+  }
+  if (root.format === SESSION_FORMAT && root.version === 4) {
+    if (Object.hasOwn(root, "gesture") || root.domain === "perform") fail("Unexpected performance in old session.");
+    root = { ...root, version: SESSION_VERSION, gesture: emptyGesture() };
   }
   exactKeys(root, [
-    "lfos", "format", "version", "domain", "cycle", "envelope", "filter", "output",
+    "gesture", "lfos", "format", "version", "domain", "cycle", "envelope", "filter", "output",
     "drive", "chorus", "space", "motion", "noteLoop",
   ], "Session");
   if (root.format !== SESSION_FORMAT) fail("This file is not a Phosphor session.");
@@ -334,7 +340,15 @@ export function parseSessionDocument(input: unknown): SessionDocument {
   const bars = integerIn(loopIn.bars, 1, 16, "Note loop length") as LoopBars;
   if (!LOOP_BARS.includes(bars)) fail("Note loop length is unsupported.");
 
+  const gesture = record(root.gesture, "Performance");
+  exactKeys(gesture, ["enabled", "target", "path"], "Performance");
+  if (gesture.enabled && gesture.path === null) fail("An enabled gesture needs a drawing.");
   const document: SessionDocument = {
+    gesture: {
+      enabled: booleanAt(gesture.enabled, "Gesture switch"),
+      target: oneOf(gesture.target, GESTURE_TARGETS, "Gesture destination"),
+      path: gesture.path === null ? null : curve(gesture.path, GESTURE_SIZE, 0, 1, "Gesture"),
+    },
     format: SESSION_FORMAT,
     version: SESSION_VERSION,
     lfos: parseLfos(root.lfos),

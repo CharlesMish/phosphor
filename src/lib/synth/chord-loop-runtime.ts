@@ -1,3 +1,4 @@
+import { gestureTransport } from "./gesture-runtime";
 import { synth } from "./engine";
 import { noteLooper, onPanic, performanceInput } from "./looper-runtime";
 import { beatDurationSeconds } from "./motion";
@@ -58,6 +59,7 @@ export class ChordLoopController {
   private run = RUN_BASE;
   private timer: number | null = null;
   private passes: Pass[] = [];
+  private motionOwner?: number;
   private auditionTimer: number | null = null;
 
   constructor() {
@@ -193,13 +195,12 @@ export class ChordLoopController {
 
   // ---- transport ------------------------------------------------------
 
-  play() {
+  play(withMotion = false) {
     const { doc } = this.snapshot;
     if (!doc.chords.length) { this.say("Add a chord first."); return; }
     if (noteLooper.getSnapshot().state === "recording") { this.say("Finish recording first. Your take is untouched."); return; }
     if (!synth.unlock()) return;
-    if (this.timer !== null) window.clearInterval(this.timer);
-    this.timer = null;
+    if (this.snapshot.playing) this.halt("");
     this.stopAudition();
     noteLooper.stop();
     const ctx = synth.getContext();
@@ -209,6 +210,13 @@ export class ChordLoopController {
     const start = ctx.currentTime + 0.05;
     synth.restartLfos(start);
     this.passes = [this.makePass(0, start)];
+    gestureTransport.start("chords", start, this.passes[0].end - start);
+    if (withMotion) {
+      const before = useSynthStore.getState();
+      before.playMotion(start);
+      const id = useSynthStore.getState().motionRunId;
+      if (id !== before.motionRunId) this.motionOwner = id;
+    }
     this.update({ playing: true, pending: false, chordIndex: 0, progress: 0, message: "" });
     const run = this.run;
     this.timer = window.setInterval(() => this.tick(run), LOOP_TICK_MS);
@@ -225,6 +233,9 @@ export class ChordLoopController {
 
   /** Stop the timer without touching notes another transport may now own. */
   private halt(message: string) {
+    gestureTransport.stop("chords");
+    if (this.motionOwner === useSynthStore.getState().motionRunId) useSynthStore.getState().stopMotion();
+    this.motionOwner = undefined;
     if (this.timer !== null) window.clearInterval(this.timer);
     this.timer = null;
     this.passes = [];
@@ -276,6 +287,7 @@ export class ChordLoopController {
     if (current) {
       const beat = (now - current.start) / current.beat;
       const total = loopBeats(current.chords);
+      gestureTransport.tick("chords", current.start, total * current.beat);
       this.update({
         chordIndex: now < current.start ? 0 : chordAtBeat(current.chords, beat),
         progress: total ? Math.max(0, Math.min(1, beat / total)) : 0,

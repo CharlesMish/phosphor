@@ -1,5 +1,5 @@
 import { parseSound, soundToSession, parseJsonFile } from "./sound-file";
-import { noteLooper } from "./looper-runtime";
+import { noteLooper, panicPerformance } from "./looper-runtime";
 import {
   parseSessionDocument,
   serializeSession,
@@ -64,6 +64,7 @@ export function patchFrom(document: SessionDocument): SavedSessionPatch {
     spaceMix: document.space.mix,
     spaceSeconds: document.space.seconds,
     spaceHasDrawn: document.space.hasDrawn,
+    gesture: document.gesture,
     lfos: document.lfos,
     motionPath: document.motion.path,
     motionBpm: document.motion.bpm,
@@ -115,6 +116,7 @@ export function captureSession(): SessionDocument {
       seconds: state.spaceSeconds,
       hasDrawn: state.spaceHasDrawn,
     },
+    gesture: state.gesture,
     lfos: state.lfos,
     motion: {
       path: state.motionPath,
@@ -134,7 +136,7 @@ export function createFactorySession(): SessionDocument {
 }
 
 function install(document: SessionDocument) {
-  useSynthStore.getState().stopMotion();
+  panicPerformance();
   useSynthStore.getState().replaceSavedSession(patchFrom(document));
   noteLooper.loadTake(document.noteLoop.bars, document.noteLoop.events);
   noteLooper.setBpm(document.motion.bpm);
@@ -169,7 +171,7 @@ export function restoreLocalSession(storage: SessionStorageLike | null = browser
   catch { localRestoreReport = "unavailable"; return localRestoreReport; }
   if (!raw) {
     try {
-      const oldSession = storage.getItem("phosphor.session.v3") ?? storage.getItem("phosphor.session.v2") ?? storage.getItem("phosphor.session.v1");
+      const oldSession = storage.getItem("phosphor.session.v4") ?? storage.getItem("phosphor.session.v3") ?? storage.getItem("phosphor.session.v2") ?? storage.getItem("phosphor.session.v1");
       const oldSound = storage.getItem("phosphor.sound.current.v1");
       if (oldSession) {
         applySession(parseJsonFile(oldSession));
@@ -232,8 +234,21 @@ export function startSessionAutosave(storage: SessionStorageLike | null = browse
     clearTimeout(timer);
     timer = setTimeout(write, 400) as unknown as number;
   };
-  const onStore = useSynthStore.subscribe(schedule);
-  const onLoop = noteLooper.subscribe(schedule);
+  // Clock updates arrive faster than the debounce. Do not let a running loop
+  // postpone saving a completed performance until the musician presses Stop.
+  const onStore = useSynthStore.subscribe((state, before) => {
+    const voicing = state.activeNotes !== before.activeNotes;
+    const moving = state.motionPlaying && before.motionPlaying && state.motionProgress !== before.motionProgress;
+    if ((voicing || moving) && state.gesture === before.gesture) return;
+    schedule();
+  });
+  let previous = noteLooper.getSnapshot();
+  const onLoop = noteLooper.subscribe(() => {
+    const next = noteLooper.getSnapshot();
+    const ticking = previous.state === "playing" && next.state === "playing" && next.shift === previous.shift;
+    previous = next;
+    if (!ticking) schedule();
+  });
   const onHide = () => {
     clearTimeout(timer);
     timer = 0;

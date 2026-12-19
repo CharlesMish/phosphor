@@ -97,6 +97,7 @@ it("holds filter values at stop, rejects an old tick and respects manual takeove
 it("imports untouched v2 sounds, sessions and shelf data without writing over v2", () => {
   const old = JSON.parse(JSON.stringify(createFactorySession()));
   old.version = 2;
+  delete old.gesture;
   delete old.lfos;
   delete old.filter.resonance;
   delete old.motion.routes.cutoff;

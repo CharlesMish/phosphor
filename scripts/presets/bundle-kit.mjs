@@ -36,7 +36,7 @@ for (const name of ['README.md','CAPABILITIES.md','CONTRACT.md']) cpSync('contri
 const pkg=JSON.parse(readFileSync(join(stage,'package.json'),'utf8'));
 pkg.scripts=Object.fromEntries(Object.entries(pkg.scripts).filter(([k])=>['dev','build','preview','typecheck','presets:validate'].includes(k)));
 writeFileSync(join(stage,'package.json'),JSON.stringify(pkg,null,2)+'\n');
-const revision={format:'phosphor-contributor-kit',version:1,sourceRevision,mainBase:'067b8fd6a39a55d8db6ed85ec5c9088f3519028b',sessionFoundation:'495b2473645a85985cf9b717deca83168a6d1705',engine:'phosphor-periodic-1',soundSchema:4,sessionSchema:4,packSchema:1,sha256:hashes,omitted:['proof bank','proof-bank recipe','other contributor banks','owner reveal mapping','git history']};
+const revision={format:'phosphor-contributor-kit',version:1,sourceRevision,mainBase:'067b8fd6a39a55d8db6ed85ec5c9088f3519028b',sessionFoundation:'495b2473645a85985cf9b717deca83168a6d1705',engine:'phosphor-periodic-1',soundSchema:4,sessionSchema:5,packSchema:1,sha256:hashes,omitted:['proof bank','proof-bank recipe','other contributor banks','owner reveal mapping','git history']};
 writeFileSync(join(stage,'contributor-kit/revision.json'),JSON.stringify(revision,null,2)+'\n');writeFileSync(join(stage,'revision.json'),JSON.stringify(revision,null,2)+'\n');
 mkdirSync(dirname(out),{recursive:true});
 // Python stdlib produces a portable deterministic archive (no symlinks/dependencies).

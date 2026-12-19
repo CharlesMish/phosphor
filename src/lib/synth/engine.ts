@@ -1,3 +1,5 @@
+import { GestureAudio } from "./gesture-audio";
+import type { Gesture, GestureTarget } from "./gesture";
 import { defaultLfos, type Lfos, type LfoIndex } from "./lfo";
 import { LfoRack } from "./lfo-audio";
 import { cutoffHz, DEFAULT_RESONANCE } from "./filter";
@@ -196,6 +198,7 @@ export class SynthEngine {
   private bpm = 120;
   private lfoOrigin = 0;
   private rack?: LfoRack;
+  private gestureBus?: GestureAudio;
   private filter: BiquadFilterNode | null = null;
   private drive: WaveShaperNode | null = null;
   private driveInputAnalyser: AnalyserNode | null = null;
@@ -338,6 +341,24 @@ export class SynthEngine {
     }
     return true;
   }
+
+  private performanceBus() {
+    if (!this.gestureBus && this.ctx && this.filter && this.master && this.preSafetyAnalyser) {
+      this.gestureBus = new GestureAudio(this.ctx, this.filter, this.master, this.preSafetyAnalyser);
+    }
+    return this.gestureBus;
+  }
+
+  playGesture(gesture: Gesture, origin: number, seconds: number, holdAt?: number) {
+    if (gesture.enabled && gesture.path) this.performanceBus()?.play(gesture, origin, seconds, holdAt);
+    else this.stopGesture();
+  }
+
+  touchGesture(target: GestureTarget, amount: number) {
+    this.performanceBus()?.live(target, amount);
+  }
+
+  stopGesture() { this.gestureBus?.stop(); }
 
   setLfos(pair: Lfos, bpm: number, origin?: number) {
     this.lfos = pair;
@@ -876,6 +897,8 @@ export class SynthEngine {
     if (this.ctx && this.ctx.state !== "closed") void this.ctx.close();
     this.ctx = null;
     this.offlineSums.clear();
+    this.gestureBus?.dispose();
+    this.gestureBus = undefined;
     this.rack?.dispose();
     this.rack = undefined;
     this.lfoOrigin = 0;
